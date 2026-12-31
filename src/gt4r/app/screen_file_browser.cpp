@@ -1,6 +1,7 @@
 // The game's own file browser (the engine's platform/file_window.h): the folders and files on this computer, on a page of the
 // game, for a file to open, a folder, or a place to save a file. A VR headset shows only the game's pages, so there it takes the
-// place of the system's file window; elsewhere it opens when the system's file window cannot.
+// place of the system's file window; elsewhere it opens when the system's file window cannot, and on
+// iOS in a copy signed under another identifier (platform/ios_files.h).
 
 #include "gt4r/app/app.h"
 #include "gt4r/app/page.h"
@@ -18,6 +19,13 @@ namespace gt4r {
 
 namespace {
 
+// iOS: the page shows the app's own folder, which the player fills in the Files app, to an app the system's picker gives no files.
+#if defined(SDL_PLATFORM_IOS)
+constexpr bool kAppFolder = true;
+#else
+constexpr bool kAppFolder = false;
+#endif
+
 using Request = gt3r::platform::FileWindowRequest;
 
 class FileBrowserScreen : public Screen {
@@ -28,6 +36,11 @@ public:
     ~FileBrowserScreen() override { finish(""); } // (closed with the pages under it: cancelled)
 
     bool menu_input_any_device() const override { return true; }
+
+    // (back from the Files app: what was copied in)
+    void on_event(App&, const SDL_Event& e) override {
+        if (kAppFolder && (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED || e.type == SDL_EVENT_DID_ENTER_FOREGROUND)) next_ = dir_;
+    }
 
     void update(App& app, double) override {
         build(app);
@@ -42,8 +55,11 @@ public:
 
     void render(App&, Ui& ui) override {
         ui.header(title(), "");
-        ui.text_center(62, dir_, colors::kDim);
-        rows_.render(ui, {120, 80, 400, 17 * 14});
+        if (kAppFolder) {
+            ui.text_center(56, "The Files picker gives no files to this copy of the app. Copy your file into the app's folder", colors::kText);
+            ui.text_center(68, "in the Files app (On My iPhone / iPad > GT4 R-Spec), then choose it here.", colors::kText);
+        } else ui.text_center(62, dir_, colors::kDim);
+        rows_.render(ui, {120, 84, 400, 17 * 14});
         ui.footer("{Cross}: choose  {Circle}: back");
     }
 
@@ -97,6 +113,10 @@ private:
                 const std::string path = fw::browse_child(dir_, e.name, false);
                 rows_.action(e.name, fw::browse_size_text(e.size), "", [this, a, path] { close(*a, path); });
             }
+        }
+        if (kAppFolder) {
+            if (files_.empty() && request_.kind == Request::Kind::OpenFile) rows_.info("No file of this kind here yet", "");
+            rows_.action("Cancel", "", "", [this, a] { close(*a, ""); });
         }
         rows_.heading("Folders");
         if (std::string up = fw::browse_parent(dir_); !up.empty()) rows_.action("Up one folder", "..", "", [this, up] { next_ = up; });

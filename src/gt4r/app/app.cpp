@@ -372,13 +372,14 @@ bool App::init(int argc, char** argv) {
     bool use_gpu = video_.gpu != settings::Gpu::Off;
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]) == "--no-gpu") use_gpu = false;
-#if GT3R_XR
-    if (use_gpu) xr_start(gpu, argc, argv); // (the device for a headset when there is one: app_xr.cpp)
-    // The game's own file browser, where the system's file window cannot be used (the engine's platform/file_window.h): first in
-    // a headset, which shows only the game's pages (and in a scripted run with GT4R_DIALOG=browser).
+    // The game's own file browser, where the system's file window cannot be used (the engine's platform/file_window.h).
     gt3r::platform::set_game_file_browser([this](gt3r::platform::FileWindowRequest request, gt3r::platform::FileWindowAnswer answer) {
         push(make_file_browser_screen(std::move(request), std::move(answer)));
     });
+#if GT3R_XR
+    if (use_gpu) xr_start(gpu, argc, argv); // (the device for a headset when there is one: app_xr.cpp)
+    // (The game's own file browser first in a headset, which shows only the game's pages, and in a scripted run with
+    // GT4R_DIALOG=browser.)
     {
         const char* d = SDL_getenv("GT4R_DIALOG");
         gt3r::platform::set_game_file_browser_first(xr_ != nullptr || (d && SDL_strcmp(d, "browser") == 0));
