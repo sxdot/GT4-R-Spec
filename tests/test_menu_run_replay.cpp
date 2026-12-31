@@ -19,6 +19,13 @@
 
 namespace {
 
+// A card folder's seven letters for a number, six bits each (save::folder_entry reads them back).
+std::string folder_letters(u64 id) {
+    static constexpr char kLetters[] = "Yz614Ef9UjIZquJNMtQhRxgTCH7yL0li5m+BsDcoewvp2P8VnKa3OXr-WSdbAFGk";
+    std::string s;
+    for (int i = 0; i < 7; ++i, id >>= 6) s += kLetters[id & 63];
+    return s;
+}
 void write_replay(const std::filesystem::path& p, const std::string& course, const std::string& car, const std::string& race = "sample_entry_6", const std::string& game = {}, const std::string& mode = {}, const std::string& title = {}) {
     race::ReplayFile f;
     f.course = course, f.sequence = "single_race", f.race = race, f.laps = 2;
@@ -497,7 +504,7 @@ TEST(disc_play_list_entries_found) {
     const u64 a = ours("a.gt4rrep", race::ReplayFile::kGt4), other = ours("other.gt4rrep", race::ReplayFile::kPrologue);
     const auto now = std::filesystem::file_time_type::clock::now();
     const auto own = [&](const char* place, u32 id, bool damaged, int minutes) {
-        const std::string folder = product + "R" + save::folder_letters(id);
+        const std::string folder = product + "R" + folder_letters(id);
         const std::filesystem::path at = dir / place / folder;
         std::filesystem::create_directories(at);
         Bytes b = save::scramble(Bytes(0x2000 - 8, u8(id)), 0, 77, save::FileKind::Replay);
