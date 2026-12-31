@@ -183,7 +183,7 @@ TEST(save_shuffle_draws) {
 // The bytes of every slot of a full garage, both releases' coding (the CRC-32 of the slots as the program's float steps
 // make them), one in 20 read back and then refused with a bit changed; a draw of 0 on either product.
 TEST(save_garage_slot_bytes) {
-    for (const auto& [coding, size, check] : {std::tuple{save::Cipher::Gt4, 0x4B8, 0x0F11000Bu}, std::tuple{save::Cipher::Online, 0x500, 0x969D0CCFu}}) {
+    for (const auto& [coding, size, check] : {std::tuple{save::SlotFormat{}, 0x4B8, 0x0F11000Bu}, std::tuple{save::kOnlineSlot, 0x500, 0x969D0CCFu}}) {
         const u32 key = 0xE9E064EB;
         Bytes all;
         int unread = 0, taken = 0;
@@ -193,13 +193,13 @@ TEST(save_garage_slot_bytes) {
             Bytes slot = save::encode_slot(record, key, i, 0x751C9383 + i, coding);
             all.insert(all.end(), slot.begin(), slot.end());
             if (i % 20) continue;
-            const std::optional<Bytes> back = save::decode_slot(slot, key, i);
+            const std::optional<Bytes> back = save::decode_slot(slot, key, i, coding);
             unread += !back || std::memcmp(back->data(), record.data(), record.size()) != 0;
             // (One bit of the record or its CRC; the slot's last 0x38 bytes are not checked, and a bit's place is the shuffle's.)
             save::unshuffle_bits(slot.data(), slot.size(), key + i);
             slot[4 + i % 0x4B0] ^= u8(1 << (i / 20 % 8));
             save::shuffle_bits(slot.data(), slot.size(), key + i);
-            taken += save::decode_slot(slot, key, i).has_value();
+            taken += save::decode_slot(slot, key, i, coding).has_value();
         }
         CHECK(save::crc32(all) == check);
         CHECK(unread == 0 && taken == 0);
