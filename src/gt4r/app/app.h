@@ -131,6 +131,8 @@ public:
     void request_disc(std::string path);
     // The discs opened before (specii-discs.ini's [game] recent1.., the latest first), what each was then, and one taken off the list.
     std::vector<std::string> recent_discs() const;
+    // iOS: the images in the app's own folder (Files app: On My iPhone > GT4 R-Spec) not opened before. Elsewhere none.
+    std::vector<std::string> folder_discs() const;
     std::optional<gt3r::platform::DiscRecord> disc_record(const std::string& path) const;
     void forget_disc(const std::string& path);
     // The disc the next start opens ("": none yet).

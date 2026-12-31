@@ -1,0 +1,118 @@
+diff --git a/src/platform/ios_files.cpp b/src/platform/ios_files.cpp
+index af694191..a7410281 100644
+--- a/src/platform/ios_files.cpp
++++ b/src/platform/ios_files.cpp
+@@ -1,10 +1,12 @@
+ #include "platform/ios_files.h"
+ 
++#include "base/log.h"
+ #include "platform/recent_discs.h"
+ 
+ #include <SDL3/SDL.h>
+ 
+ #if defined(SDL_PLATFORM_IOS)
++#include <dlfcn.h>
+ #include <objc/message.h>
+ #include <objc/runtime.h>
+ #endif
+@@ -97,6 +99,52 @@ std::string restored_path(const std::string& saved, const std::string& data_dir)
+     return rebase_app_container_path(saved, data_dir);
+ }
+ 
++// The app's identifier as it was signed (the application-identifier entitlement without its team), or "" when it cannot be
++// read or names no one app ("TEAM.*"). The functions are in every iOS, but not in its SDK's headers.
++std::string signed_app_id() {
++    using Create = void* (*)(const void*);
++    using Copy = id (*)(void*, id, void**);
++    const auto create = reinterpret_cast<Create>(dlsym(RTLD_DEFAULT, "SecTaskCreateFromSelf"));
++    const auto copy = reinterpret_cast<Copy>(dlsym(RTLD_DEFAULT, "SecTaskCopyValueForEntitlement"));
++    void* task = create && copy ? create(nullptr) : nullptr;
++    if (!task) return "";
++    id value = copy(task, ns_string("application-identifier"), nullptr);
++    call(static_cast<id>(task), "release");
++    if (!value) return "";
++    const bool text = reinterpret_cast<BOOL (*)(id, SEL, id)>(objc_msgSend)(value, sel_registerName("isKindOfClass:"), cls("NSString"));
++    const std::string full = text ? utf8(value) : "";
++    call(value, "release");
++    const size_t dot = full.find('.');
++    if (dot == std::string::npos || full.find('*') != std::string::npos) return "";
++    return full.substr(dot + 1);
++}
++
++// A sideloading tool can sign the app under another identifier than its Info.plist names. The picker tells the system the
++// Info.plist's, the system checks the signature's, and no file can be chosen (greyed out, or a tap does nothing). The picker is
++// then given the signature's (LiveContainer's file picker fix does the same). An app signed as it is named is left alone.
++std::string g_signed_id;
++IMP g_set_host = nullptr;
++void set_host_identifier(id self, SEL sel, id) {
++    reinterpret_cast<void (*)(id, SEL, id)>(g_set_host)(self, sel, ns_string(g_signed_id));
++}
++void match_picker_to_signature() {
++    static bool done = false;
++    if (std::exchange(done, true)) return;
++    const std::string named = utf8(send(send(cls("NSBundle"), "mainBundle"), "bundleIdentifier"));
++    g_signed_id = signed_app_id();
++    const bool differs = !g_signed_id.empty() && g_signed_id != named;
++    if (differs) {
++        dlopen("/System/Library/PrivateFrameworks/DocumentManager.framework/DocumentManager", RTLD_LAZY);
++        Class c = static_cast<Class>(objc_getClass("DOCConfiguration"));
++        if (Method m = c ? class_getInstanceMethod(c, sel_registerName("setHostIdentifier:")) : nullptr) {
++            g_set_host = method_getImplementation(m);
++            method_setImplementation(m, reinterpret_cast<IMP>(set_host_identifier));
++        }
++    }
++    LOG_INFO("File picker: app %s, signed as %s%s", named.c_str(), g_signed_id.empty() ? "(not known)" : g_signed_id.c_str(),
++             !differs ? "" : g_set_host ? " (the picker is given that)" : " (the picker could not be given that)");
++}
++
+ // The picker on screen (one at a time) and who gets its answer. The delegate lives for the whole
+ // run: the picker only holds it weakly.
+ std::function<void(std::string)> g_done;
+@@ -113,8 +161,9 @@ void did_pick(id, SEL, id, id urls) {
+     std::string path;
+     if (id url = urls ? send(urls, "firstObject") : nullptr) {
+         // Readable only from here on, for the rest of the run (as in resume_bookmark).
+-        ask(url, "startAccessingSecurityScopedResource");
++        if (!ask(url, "startAccessingSecurityScopedResource")) LOG_INFO("File picker: no access of its own to the file");
+         path = utf8(send(url, "path"));
++        LOG_INFO("File picker: chose %s", path.c_str());
+         // The app's own folder needs no bookmark (rebase_app_container_path finds it again);
+         // every other place does, other apps' folders too (a browser's downloads).
+         const char* own = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+@@ -122,7 +171,10 @@ void did_pick(id, SEL, id, id urls) {
+     }
+     picked(std::move(path));
+ }
+-void was_cancelled(id, SEL, id) { picked(""); }
++void was_cancelled(id, SEL, id) {
++    LOG_INFO("File picker: closed without a file");
++    picked("");
++}
+ 
+ id picker_delegate() {
+     static id delegate = [] {
+@@ -137,9 +189,15 @@ id picker_delegate() {
+ }
+ 
+ // The file types for the picker: one per extension in the filters' patterns ("iso;bin"), any
+-// file for "*".
++// file for "*" (then nothing else: an extension's type depends on the other apps installed).
+ id content_types(const SDL_DialogFileFilter* filters, int count) {
+     id types = send(cls("NSMutableArray"), "array");
++    for (int i = 0; i < count; ++i) {
++        if (!filters[i].pattern || std::string(filters[i].pattern) != "*") continue;
++        for (const char* any : {"public.item", "public.data"})
++            if (id type = send(cls("UTType"), "typeWithIdentifier:", ns_string(any))) call(types, "addObject:", type);
++        return types;
++    }
+     for (int i = 0; i < count; ++i) {
+         std::string pattern = filters[i].pattern ? filters[i].pattern : "";
+         for (size_t at = 0; at <= pattern.size();) {
+@@ -169,6 +227,7 @@ bool present_picker(SDL_Window* window, id types, std::function<void(std::string
+     id vc = ui_window ? send(ui_window, "rootViewController") : nullptr;
+     while (vc && send(vc, "presentedViewController")) vc = send(vc, "presentedViewController");
+     if (!vc) return false;
++    match_picker_to_signature();
+     // asCopy NO: the file is opened where it is (a copy would be another 3.9 GB in the app).
+     id picker = reinterpret_cast<id (*)(id, SEL, id, BOOL)>(objc_msgSend)(
+         send(cls("UIDocumentPickerViewController"), "alloc"), sel_registerName("initForOpeningContentTypes:asCopy:"), types, NO);

@@ -1,10 +1,11 @@
 #include "gt4r/settings/disc_list.h"
 
+#include "base/file.h"
 #include "platform/recent_discs.h"
 
-#include <string>
+#include <algorithm>
+#include <string_view>
 #include <utility>
-#include <vector>
 
 namespace gt4r::settings {
 
@@ -36,6 +37,24 @@ bool take_specii_discs(gt3r::IniDocument& config, gt3r::IniDocument& own) {
         else config.set("game", "disc", theirs.front());
     }
     return true;
+}
+
+std::vector<std::string> discs_in_folder(const std::string& dir, const std::vector<std::string>& known) {
+    const auto plain = [](std::string_view path) { // (the picker's paths have /private in front, SDL's have not)
+        constexpr std::string_view kPrivate = "/private";
+        return path.starts_with("/private/var/") ? path.substr(kPrivate.size()) : path;
+    };
+    std::string folder = dir;
+    if (!folder.empty() && folder.back() != '/' && folder.back() != '\\') folder += '/';
+    std::vector<std::string> found;
+    for (const gt3r::HostDirEntry& e : gt3r::host_dir_entries(dir)) {
+        const std::string name = gt3r::to_lower(e.name);
+        if (e.dir || name.starts_with(".") || !(name.ends_with(".iso") || name.ends_with(".chd"))) continue;
+        std::string path = folder + e.name;
+        if (std::none_of(known.begin(), known.end(), [&](const std::string& k) { return rd::same_disc_path(plain(k), plain(path)); }))
+            found.push_back(std::move(path));
+    }
+    return found;
 }
 
 } // namespace gt4r::settings

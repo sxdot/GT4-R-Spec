@@ -24,6 +24,10 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 - **The Mods page counts a mod's courses**, and a mod's own page says where each one is in Arcade and Gran Turismo mode ("World Circuits, at the end")
 - **A track mod with a wrong picture path can be hosted online**: the picture is left out, where it used to be an error for the host
 
+### iPhone and iPad
+- **A disc image in the app's own folder needs no file picker**: copy it to On My iPhone / iPad > GT4 R-Spec in the Files app and the first screen lists it
+- **The file picker** takes any file, and works around apps signed under another identifier by a sideloading tool, where no disc image could be chosen
+
 <!-- POST: end -->
 
 ---
@@ -60,4 +64,4 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 - **Online:** real internet races with the new version, more than two players in replays and spectating, and a full race with a mod car's own sounds
 - **Touch and controllers:** the new keyboard, menus and lobby with a finger or a real pad
 - **From upstream:** mouse steering, rumble strength, pit stops in replays and the prize roulette were built but not played here
-- **iOS:** the 1.1.1 app has not been confirmed on a device; issue 86 reports that an iPhone cannot read the disc image
+- **iOS:** the 1.1.1 app has not been confirmed on a device; issues 86 and 111 report that the disc image cannot be chosen. The picker changes and the app folder's list were made without a device: `gt4r.log` has "File picker:" lines that say how the app was signed and what was chosen

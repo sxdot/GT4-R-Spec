@@ -461,6 +461,14 @@ void App::save_discs() {
 
 std::vector<std::string> App::recent_discs() const { return gt3r::platform::load_recent_discs(discs_); }
 
+std::vector<std::string> App::folder_discs() const {
+#if defined(SDL_PLATFORM_IOS)
+    return settings::discs_in_folder(data_dir_, recent_discs());
+#else
+    return {};
+#endif
+}
+
 std::optional<gt3r::platform::DiscRecord> App::disc_record(const std::string& path) const { return gt3r::platform::load_disc_record(discs_, path); }
 
 void App::forget_disc(const std::string& path) {

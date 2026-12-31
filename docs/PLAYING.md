@@ -12,7 +12,8 @@ language, and the options' Language changes it.
 1. Start `gt4r`. Without a disc it asks for one: *Choose a disc image* (Enter or Cross) opens a file window for
    your Gran Turismo 4 or Gran Turismo 4 Prologue disc image (`.iso`, or `.chd` made from one), or drop the file
    on the window (on Android the system's file picker; on iOS the Files app's picker, the image anywhere it reaches and
-   read where it is). Nothing is copied from the disc; the game's files are read from the image as they are needed.
+   read where it is; an image copied into the app's own folder, On My iPhone › GT4 R-Spec, is listed on that page and needs
+   no picker). Nothing is copied from the disc; the game's files are read from the image as they are needed.
    The disc images opened before that are still there are offered below it. A file that cannot be played says
    why and what to do: a file that is not there any more (moved, renamed, a drive not connected), a file that
    is not a disc image, another game's disc (a Gran Turismo 3 A-Spec or Gran Turismo Concept image says so), an

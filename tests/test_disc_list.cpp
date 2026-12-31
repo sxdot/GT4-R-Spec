@@ -3,7 +3,10 @@
 #include "test_framework.h"
 
 #include "gt4r/settings/disc_list.h"
+#include "base/file.h"
 #include "platform/recent_discs.h"
+
+#include <filesystem>
 
 using namespace gt4r;
 namespace rd = gt3r::platform;
@@ -50,4 +53,18 @@ TEST(disc_list_only_specii_leaves_no_disc_behind) {
     gt3r::IniDocument config = shared_config({kSpecII}, kSpecII), own;
     CHECK(settings::take_specii_discs(config, own));
     CHECK(config.get("game", "disc").value_or("").empty() && rd::load_recent_discs(config).empty());
+}
+
+TEST(disc_list_finds_the_images_in_a_folder) {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "gt4r_test_disc_folder";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "folder.iso");
+    for (const char* name : {"Spec II.ISO", "b.chd", "opened.iso", ".hidden.iso", "config.ini", "iso"}) CHECK(gt3r::write_host_file((dir / name).string(), {}));
+    const std::string base = dir.string() + "/";
+    const std::vector<std::string> want{base + "Spec II.ISO", base + "b.chd"};
+    CHECK(settings::discs_in_folder(base, {base + "opened.iso"}) == want);
+    CHECK(settings::discs_in_folder(dir.string(), {base + "opened.iso"}) == want); // (no slash at its end)
+    fs::remove_all(dir);
+    CHECK(settings::discs_in_folder(base, {}).empty());
 }

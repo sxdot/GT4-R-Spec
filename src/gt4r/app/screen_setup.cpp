@@ -11,11 +11,12 @@ namespace gt4r {
 
 namespace {
 
-// iOS apps do not quit themselves (the app switcher closes them): Triangle does nothing on this page there.
+// iOS apps do not quit themselves (the app switcher closes them): Triangle does nothing on this page there. The images in the
+// app's own folder are listed there (App::folder_discs).
 #if defined(SDL_PLATFORM_IOS)
-constexpr bool kCanQuit = false;
+constexpr bool kCanQuit = false, kAppFolder = true;
 #else
-constexpr bool kCanQuit = true;
+constexpr bool kCanQuit = true, kAppFolder = false;
 #endif
 
 // Where the image may be, under the page's first line (phones and tablets).
@@ -29,9 +30,12 @@ class SetupScreen : public Screen {
 public:
     bool menu_input_any_device() const override { return true; }
 
-    void update(App& app, double) override {
+    void update(App& app, double dt) override {
+        // iOS: looked at again while the page is open, as the image is copied into the app's folder in the Files app.
+        if (kAppFolder && (look_in_ -= dt) <= 0) look_in_ = 2, known_ = false;
         if (!known_) {
             known_ = true;
+            discs_ = app.folder_discs();
             for (const std::string& p : app.recent_discs())
                 if (p.find("://") != std::string::npos || gt3r::host_path_exists(p)) discs_.push_back(p);
         }
@@ -47,6 +51,11 @@ public:
         ui.text_center(y, "Choose your Gran Turismo 4 Spec II v1.10 disc image (.iso or .chd), plain or with a supported patch.", colors::kText);
         ui.text_center(y + 14, gt3r::platform::is_mobile() ? kMobileWhere : "You can also drop the file on this window.", colors::kDim);
         ui.text_center(y + 34, "Nothing is copied from the disc: the game's files are read from the image as they are needed.", colors::kDim);
+        if (kAppFolder) {
+            ui.text_center(y + 48, "Files does not let you choose it? Copy it into the GT4 R-Spec folder under On My iPhone / iPad.", colors::kText);
+            ui.text_center(y + 60, "It is then listed here.", colors::kText);
+            y += 26;
+        }
         y += 60;
         for (const std::string& line : Ui::wrap(app.last_error(), 400)) ui.text_center(y, line, colors::kBad), y += 12; // (as wide as the rows)
         rows_.render(ui, {120, y + 10, 400, 17 * 10});
@@ -66,6 +75,7 @@ private:
     PageRows rows_;
     std::vector<std::string> discs_;
     bool known_ = false;
+    double look_in_ = 0; // seconds to the next look into the app's folder
 };
 
 } // namespace
