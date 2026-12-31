@@ -332,7 +332,7 @@ TEST(disc_menu_garage_car_members_read_nothing_as_they_are_made) {
     drive_and_wear(f, {3, 5, 11, 19});
     const auto make_blank = [&](const Value& car) {
         const auto nothing = std::make_shared<menu::Database>();
-        nothing->tried = true, nothing->rt = f.rt.get(), nothing->language = natives.db().language, nothing->wanted = natives.db().wanted;
+        nothing->tried = true, nothing->rt = f.rt.get(), nothing->language = natives.db().language;
         const menu::GameState game = g;
         const auto database = std::exchange(natives.database, nothing);
         const menu::CarHandle handle = std::exchange(*object_of(car).car, menu::CarHandle{});
