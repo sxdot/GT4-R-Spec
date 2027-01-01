@@ -4139,7 +4139,6 @@ public:
         const size_t shown_car = (watched_ && !replaying_) || viewing() ? std::min(focus(), cars.size() - 1) : 0;
         const race::CarState& me = cars[shown_car];
         const race::CarSpec& spec = world_->visual(shown_car).spec();
-        world_->set_dash_mph(hud.mph());
         h.speed = me.speed, h.rpm = me.engine_rpm, h.gear = me.gear;
         h.clutch_closed = me.clutch_closed, h.gear_flash = gear_flash_;
         h.stepless = world_->stepless(shown_car);
@@ -7183,6 +7182,7 @@ public:
             last_frame_ns_ = 0;
             return;
         }
+        if (hud_) race_->world().set_dash_mph(hud_->mph()); // (also with the race display hidden)
         if (license_page() && !prologue_hud_) {
             // The test's results page: the race in its live inset (the movie's picture, 300 x 225 at
             // its scale; it starts over the whole picture and shrinks into place) on black.

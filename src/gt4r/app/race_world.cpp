@@ -2552,6 +2552,7 @@ race::CarVisual::DashView* RaceWorld::dash_of(size_t i, const race::CarState& s)
     if (m.dashes.size() != car_visuals_.size()) m.dashes.resize(car_visuals_.size()); // (not while a picture's items point into it)
     race::CarVisual::DashView& d = m.dashes[i];
     d.reading = {.rpm = int(s.engine_rpm), .gear = s.gear, .speed = s.speed, .player_mph = dash_mph_, .picture = m.dash_clock};
+    if (const float scale = course_->color_scale(); race::engine_multiplies_picture() && scale > 0) d.glow = 1 / scale;
     if (i < dash_laps_.size()) d.reading.lap_ms = dash_laps_[i].first, d.reading.lap = dash_laps_[i].second;
     return &d;
 }

@@ -244,6 +244,9 @@ Write `mm` in place of `m` for two places of minutes (one rectangle more): the f
 Numbers, bar segments and the shift light glow, so they can be read at night. Their colors come from your digits picture and
 your materials: make the last bar segments red for a redline, for example. Needles are lit like the rest of the car.
 
+Parts of the body with `light` in their material's name show about twice as bright as you picked them in a race, as all lamps
+do. Choose a darker color for a colored one, such as a green power light, or it turns pale.
+
 ## The Interior Camera
 
 ```ini

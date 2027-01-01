@@ -1835,6 +1835,7 @@ void CarVisual::add_dash(std::vector<render::DrawItem>& items, const Mat4& body,
     render::DrawItem it{dash_lit_.get(), body, 0};
     it.nodes = &shown;
     it.draw_distance = kFar;
+    if (view) it.tint_rgb = {view->glow, view->glow, view->glow};
     items.push_back(it);
 }
 

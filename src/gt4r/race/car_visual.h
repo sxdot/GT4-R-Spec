@@ -331,6 +331,7 @@ public:
     // `dash`: what a mod body's working dash shows (none: at rest); its lit objects' numbers are written in it, and must
     // outlive the draw.
     struct DashView {
+        float glow = 1; // of its lit objects: over the scale the picture is multiplied by (race/picture_scale.h)
         db::ModCarDash::Reading reading;
         std::vector<u16> shown;
     };

@@ -431,7 +431,6 @@ public:
         const Half& me = half_[i];
         const race::CarState& c = cars[i];
         const race::CarSpec& spec = world_->visual(i).spec();
-        world_->set_dash_mph(hud.mph());
         h.split = side_by_side() ? 2 : 1, h.half = int(i);
         h.replay = replaying_;
         h.speed = c.speed, h.rpm = c.engine_rpm, h.gear = c.gear, h.clutch_closed = c.clutch_closed, h.gear_flash = me.gear_flash;
@@ -820,6 +819,7 @@ public:
             if (!error_.empty()) ui.text_center(Ui::kHeight / 2, error_, colors::kBad);
             return;
         }
+        if (hud_) race_->world().set_dash_mph(hud_->mph());
         race_->render(ui, whole);
         const bool results = result_ && race_->any_finished() && !race_->replaying();
         if (setup_.hud && hud_ && race_->halves()) {
