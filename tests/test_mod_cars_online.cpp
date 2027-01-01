@@ -109,11 +109,12 @@ TEST(mod_car_package_format) {
     p.files[0].data.resize(1);
     for (const char* name : {"file.glb", "menu.glb", "race.glb", "day.glb", "eve.glb", "night.glb", "thumb.png", "picture.png", "logo.png", "turning.png",
                              "front.png", "rear.png", "front_turning.png", "rear_turning.png", "engine.engn", "exhaust.engn", "sports.engn", "semi.engn",
-                             "racing.engn", "turbo.wav", "blow_off.ogg", "whine.flac", "pop.wav", "pop2.wav"})
+                             "racing.engn", "turbo.wav", "blow_off.ogg", "whine.flac", "pop.wav", "pop2.wav", "speed.png", "rpm.png", "gear.png", "time.png",
+                             "lap.png"})
         p.files.push_back({name, {3}});
     Bytes all = serialize_mod_package(p);
     const auto parsed = net::parse_package(all);
-    CHECK(parsed && parsed->files.size() == 26 && serialize_mod_package(*parsed) == all); // (six tire pictures: both axles', each axle's own; ten sounds)
+    CHECK(parsed && parsed->files.size() == 31 && serialize_mod_package(*parsed) == all); // (six tire pictures: both axles', each axle's own; ten sounds; a dash's five of digits)
     refused("extra.png", 1);
     all.push_back(0);
     CHECK(!net::parse_package(all));

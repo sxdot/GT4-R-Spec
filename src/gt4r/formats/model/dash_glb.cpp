@@ -231,6 +231,7 @@ Models build(ByteSpan glb, const ModCarDash& dash, const Picture& picture, const
             mesh.node = id;
             for (scene::Primitive& p : mesh.primitives) {
                 glow(p);
+                p.flags |= scene::kDoubleSided; // (flat faces, often)
                 if (p.texture >= 0) p.texture = texture_in(lit, m.textures[size_t(p.texture)]);
             }
             lit.meshes.push_back(std::move(mesh));
