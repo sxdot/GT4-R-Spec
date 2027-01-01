@@ -508,6 +508,11 @@ description = A plain wedge, made to show how a car mod fits together.
 - Always set `exhaust`, one point for each pipe, or the flames come out where the donor has its pipes.
 - If the driver's head comes through the roof, add `driver = no` under `[model]`.
 
+### A working dash and a lap box
+
+Needles that turn, digital speed, revs and gear, a shift light and a lap timer: [DASH_MODS.md](DASH_MODS.md) shows how, with a
+finished car to copy in [example-car-dash](examples/example-car-dash). It needs a version newer than 1.2.0.
+
 ### The pictures
 
 | Line | Size | What it is |

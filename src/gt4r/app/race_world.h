@@ -55,6 +55,9 @@ namespace gt4r {
 namespace sim {
 class Session;
 }
+namespace race {
+class RaceFlow;
+}
 namespace audio {
 class RaceSound;
 class RacePlaylist;
@@ -493,6 +496,10 @@ public:
     void set_driving_line(bool on) { course_->set_driving_line(on); } // (a license test's)
     bool has_driving_line() const { return course_->has_driving_line(); }
     void load_driving_line(ByteSpan set, const std::string& name); // (a Gran Turismo 4 test's own)
+    // What the cars' working dashes ([dash], [lap_box]) show beside the cars' states: each car's running lap's time and number
+    // (`flow`'s), and the player's units.
+    void set_dash_laps(const race::RaceFlow& flow);
+    void set_dash_mph(bool on) { dash_mph_ = on; }
     void set_cars_hidden(bool on) { cars_hidden_ = on; } // (the scenic shots, a lesson's guide film among them: the course alone)
     // The best lap's ghost (screen_race.cpp): the player's car once more, drawn see-through with its shadow at a state of its own,
     // no driver, no sound; none: not drawn. `share`: of the pixels, where half of their samples cannot be drawn.
@@ -775,6 +782,8 @@ private:
         std::bitset<kMaxRaceCars> pit_hidden;
         bool hides(size_t i) const { return int(i) == hidden || pit_hidden[i]; }
     };
+    // Car i's working dash as its items are drawn; null for a car without one.
+    race::CarVisual::DashView* dash_of(size_t i, const race::CarState& s) const;
     std::bitset<kMaxRaceCars> hidden_at_boxes(std::span<const race::CarState> cars, size_t focus) const;
     Scene collect(std::span<const race::CarState> cars, const race::ViewPose& pose, size_t focus, int hidden, int half, float aspect, float lines, bool drawn = true);
     void draw_view(Ui& ui, gt3r::render::View3D& view3d, const SDL_FRect& rect, std::span<const race::CarState> cars, const race::ViewPose& pose,
@@ -822,6 +831,8 @@ private:
     std::vector<ServiceNote> service_;
     bool bspec_driven_ = false;               // a B-spec driver drove the player's car (its record set)
     bool computer_player_ = false, cars_hidden_ = false;
+    std::vector<std::pair<s64, int>> dash_laps_; // by car: the lap's time (ms) and its number
+    bool dash_mph_ = false;
     std::optional<race::CarState> ghost_state_; // set_ghost
     float ghost_share_ = 0.5f;
     std::vector<bool> ended_; // the cars whose run is over (finish_car)

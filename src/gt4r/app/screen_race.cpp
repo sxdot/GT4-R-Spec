@@ -4139,6 +4139,7 @@ public:
         const size_t shown_car = (watched_ && !replaying_) || viewing() ? std::min(focus(), cars.size() - 1) : 0;
         const race::CarState& me = cars[shown_car];
         const race::CarSpec& spec = world_->visual(shown_car).spec();
+        world_->set_dash_mph(hud.mph());
         h.speed = me.speed, h.rpm = me.engine_rpm, h.gear = me.gear;
         h.clutch_closed = me.clutch_closed, h.gear_flash = gear_flash_;
         h.stepless = world_->stepless(shown_car);
@@ -4591,6 +4592,7 @@ public:
         if (picture_held_) world_->set_dissolve(picture_freeze_, 1.0f, true), picture_freeze_ = false;
         else world_->set_dissolve(snapshot_, dissolve_weight * dissolve_weight, replaying_ || menu_scene_ || mount_ == kTvView || start_camera_.active() || opening_tv() || dissolve_total_ > 0 || pit_shows_ != PitView::None || (pit_views() && world_->pit_stage(focus()) != 0)), snapshot_ = false;
         world_->set_cars_hidden(pose.cars_hidden);
+        world_->set_dash_laps(shown_flow());
         // The passes of the views the player does not drive in (the race's play mode 1 .. 4).
         race::EffectView fx;
         fx.replay = replaying_ || watched_ || demonstrating() || menu_scene_;

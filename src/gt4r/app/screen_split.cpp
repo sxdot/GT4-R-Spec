@@ -396,6 +396,7 @@ public:
             cars = blended_;
         }
         world_->set_grade(picture_settings(replaying_).grade());
+        world_->set_dash_laps(flow_);
         if (!halves()) {
             const race::ViewPose pose = half_pose(0, blend);
             world_->render(ui, whole, cars, pose, 0, pose.body_hidden ? 0 : -1);
@@ -430,6 +431,7 @@ public:
         const Half& me = half_[i];
         const race::CarState& c = cars[i];
         const race::CarSpec& spec = world_->visual(i).spec();
+        world_->set_dash_mph(hud.mph());
         h.split = side_by_side() ? 2 : 1, h.half = int(i);
         h.replay = replaying_;
         h.speed = c.speed, h.rpm = c.engine_rpm, h.gear = c.gear, h.clutch_closed = c.clutch_closed, h.gear_flash = me.gear_flash;

@@ -12,6 +12,7 @@
 #include "formats/model/wheel_model.h"
 #include "race/cinema_scene.h"
 #include "race/wheel_fx.h"
+#include "gt4r/formats/model/dash_glb.h"
 #include "gt4r/race/car_lamps.h"
 #include "gt4r/race/car_liveries.h"
 #include "gt4r/race/car_pose.h"
@@ -831,10 +832,13 @@ scene::Model own_body(const ModCarBody& b, const CarSpec& spec, const std::strin
     go.reflection_rows = std::array<float, 2>{1, 0}; // (the rows the course's factors take the place of)
     go.livery = t_livery; // (keyed by the body's embedded images: every level draws the same ones)
     if (t_livery) go.livery_paint = b.paint; // (the livery's paint, what its pictures were painted over)
-    if (spoiler != 0) go.layer = wing_body_layer(*b.glb);
-    scene::Model m = gt3r::load_glb(*b.glb, go, name + "/own");
+    // (the dash's objects are drawn on their own: build_dash)
+    const Bytes undashed = b.dash ? dash::without_objects(*b.glb, b.dash->objects()) : Bytes{};
+    const ByteSpan glb = b.dash ? ByteSpan(undashed) : ByteSpan(*b.glb);
+    if (spoiler != 0) go.layer = wing_body_layer(glb);
+    scene::Model m = gt3r::load_glb(glb, go, name + "/own");
     try {
-        poses = speed_poses(*b.glb, go, m);
+        poses = speed_poses(glb, go, m);
     } catch (const FormatError& e) {
         LOG_WARN("Car %s: %s; using the static body", name.c_str(), e.what());
     }
@@ -1048,6 +1052,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan stored, ByteSpan pat, con
                 for (const auto& pose : poses) moving_->weights.push_back(mdls::kSpeedPartCell + pose.slot);
             }
             own_body_ = true;
+            if (mod->dash) build_dash(*mod, name);
         } catch (const std::exception& e) {
             LOG_WARN("Car %s: its body of its own (%s): %s; the model's is drawn", name.c_str(), mod->glb_path.c_str(), e.what());
         }
@@ -1775,6 +1780,64 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan stored, ByteSpan pat, con
         }
 }
 
+void CarVisual::build_dash(const ModCarBody& b, const std::string& name) try {
+    gt3r::GlbOptions go;
+    go.paint = b.paint;
+    go.materials = b.materials;
+    go.looks = own_body_looks();
+    const auto picture = [&](const std::string& p) -> std::optional<scene::Texture> {
+        const auto it = b.dash_pictures.find(p);
+        try {
+            const std::optional<Bytes> png = it == b.dash_pictures.end() || it->second.empty() ? std::nullopt : gt3r::read_host_file(it->second);
+            if (!png) throw FormatError("is not read");
+            return dash::decode_picture(*png);
+        } catch (const std::exception& e) {
+            LOG_WARN("Car %s: [dash] the picture %s %s", name.c_str(), p.c_str(), e.what());
+            return std::nullopt;
+        }
+    };
+    dash::Models m = dash::build(*b.glb, *b.dash, picture, go, name + "/dash");
+    dash_down_ = 0.5f * (spec_.ride_height[0] + spec_.ride_height[1]) + b.lower;
+    const auto lower = [&](scene::Model& model) {
+        for (scene::Mesh& mesh : model.meshes)
+            for (scene::Vertex& v : mesh.vertices) v.pos[1] -= dash_down_;
+        model.compute_bounds();
+    };
+    for (size_t i = 0; i < 2; ++i)
+        if (!m.needle[i].meshes.empty()) lower(m.needle[i]), to_gpu(dash_needles_[i], std::move(m.needle[i]));
+    if (!m.lit.meshes.empty()) lower(m.lit), to_gpu(dash_lit_, std::move(m.lit));
+    b.dash->show({}, dash_rest_);
+    dash_ = b.dash;
+} catch (const std::exception& e) {
+    LOG_WARN("Car %s: [dash]: %s", name.c_str(), e.what());
+}
+
+void CarVisual::add_dash(std::vector<render::DrawItem>& items, const Mat4& body, DashView* view) const {
+    if (!dash_) return;
+    constexpr float kFar = 40; // (too small to read from further off)
+    const db::ModCarDash::Reading rest;
+    const db::ModCarDash::Reading& now = view ? view->reading : rest;
+    for (size_t i = 0; i < 2; ++i) {
+        if (!dash_needles_[i]) continue;
+        const db::ModCarDash::Needle& n = i ? dash_->speed : dash_->tach;
+        // The file's half turn about Y (own_body) leaves the way round as it is.
+        const render::Vec3 pivot{-n.pivot[0], n.pivot[1] - dash_down_, -n.pivot[2]};
+        const float half = (i ? dash_->speed_degrees(now) : dash_->tach_degrees(now)) * 3.14159265f / 360.0f, s = std::sin(half);
+        render::DrawItem it{dash_needles_[i].get(),
+                            body * render::translate(pivot) * render::rotate_quat(std::cos(half), -n.axis[0] * s, n.axis[1] * s, -n.axis[2] * s) * render::translate(-pivot), 0};
+        it.draw_distance = kFar;
+        items.push_back(it);
+    }
+    if (!dash_lit_) return;
+    if (view) dash_->show(now, view->shown);
+    const std::vector<u16>& shown = view ? view->shown : dash_rest_;
+    if (shown.empty()) return;
+    render::DrawItem it{dash_lit_.get(), body, 0};
+    it.nodes = &shown;
+    it.draw_distance = kFar;
+    items.push_back(it);
+}
+
 void CarVisual::build_driver(ByteSpan file, const Options& opt, const std::string& name, float ground) {
     const car::CarFile c = car::CarFile::parse(file);
     if (!opt.driver) return;
@@ -2264,7 +2327,7 @@ size_t CarVisual::triangles(const CarState& s, int lod, int copies, float step) 
 }
 
 CarVisual::BodyItems CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, float step,
-                                          const LodView* view, bool wheels, const Motion* motion) const {
+                                          const LodView* view, bool wheels, const Motion* motion, DashView* dash) const {
     const Mat4 body = body_matrix(s);
     const int lod = level(s, eye, view);
     // (a mod's body of its own draws no wheels at any level: its far level keeps the parts the car's has at its last)
@@ -2361,6 +2424,8 @@ CarVisual::BodyItems CarVisual::add_items(std::vector<render::DrawItem>& items, 
     // The driver (in the car's frame), before the body and its glass.
     if (!still_.empty() && driver_shows(s, eye, view))
         for (const std::unique_ptr<DriverFigure>& d : still_) d->add_items(items, body);
+    // The dash before the body, whose glass then blends over it.
+    if (lod == 0) add_dash(items, body, dash);
     const size_t body_first = items.size();
     if (const render::GpuModel* m = shown_body(s.brake_lamps)) {
         render::DrawItem it{m, body, lod};

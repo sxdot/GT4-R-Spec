@@ -461,6 +461,14 @@ stock = muf_racing
 shop = all
 [sounds]                     ; its own engine, exhaust, turbo, blow_off, gear_whine, backfire (MODDING.md "[sounds]")
 blow_off = sounds/bov.wav
+[dash]                       ; a body of its own's working needles, digits, bar tachometer and shift light (DASH_MODS.md)
+tach_pivot = 0.36 0.82 0.55
+tach_axis = 0 0.26 -0.97
+tach_sweep_deg = -240
+[lap_box]                    ; a display of the running lap's time and number (DASH_MODS.md "Lap box")
+digits = images/box.png
+time_digits = time_m time_s1 time_s2 time_t
+lap_digits = lap_1 lap_2
 [tires]
 front = 225/40R18            ; rear = ..., or size = ... for both; width and aspect in fives
 grip_pct = 105               ; its tires as sold

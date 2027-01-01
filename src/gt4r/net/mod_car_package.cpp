@@ -2,6 +2,7 @@
 
 #include "gt4r/audio/mod_car_sound.h"
 #include "gt4r/formats/db/mod_cars.h"
+#include "gt4r/formats/model/dash_glb.h"
 
 #include "audio/music_file.h"
 #include "base/config.h"
@@ -34,8 +35,11 @@ std::string lower_ext(const std::string& p) {
     return e;
 }
 
-// The files of a car file a package carries, as written (paths from the mod's folder): its pictures, its bodies of its own
-// and its sounds.
+// A car file's pictures of its dash's digits.
+std::vector<std::string> dash_files(const db::ModCarDef& d) { return d.dash ? d.dash->pictures() : std::vector<std::string>{}; }
+
+// The files of a car file a package carries, as written (paths from the mod's folder): its pictures, its bodies of its own,
+// its sounds and its dash's digits.
 std::vector<std::string> named_files(const db::ModCarDef& d) {
     std::vector<std::string> out;
     for (const std::string* s : {&d.thumb, &d.picture, &d.logo, &d.tire, &d.tire_blur, &d.tire_front, &d.tire_rear, &d.tire_blur_front,
@@ -43,6 +47,8 @@ std::vector<std::string> named_files(const db::ModCarDef& d) {
         if (!s->empty() && std::find(out.begin(), out.end(), *s) == out.end()) out.push_back(*s);
     for (const std::string* s : d.sounds.files())
         if (std::find(out.begin(), out.end(), *s) == out.end()) out.push_back(*s);
+    for (const std::string& s : dash_files(d))
+        if (std::find(out.begin(), out.end(), s) == out.end()) out.push_back(s);
     return out;
 }
 
@@ -180,6 +186,14 @@ std::optional<Bytes> build_package(db::SpecDb& db, const std::string& label, std
                 return std::nullopt;
             }
         }
+        if (const std::vector<std::string> digits = dash_files(*d); std::find(digits.begin(), digits.end(), f) != digits.end()) {
+            try {
+                dash::decode_picture(*data);
+            } catch (const std::exception& e) {
+                fail(error, f + " " + e.what());
+                return std::nullopt;
+            }
+        }
         if (bool bank = false; sound_file(*d, f, bank)) {
             try {
                 audio::check_mod_car_sound(*data, f, bank);
@@ -200,8 +214,9 @@ std::optional<Bytes> build_package(db::SpecDb& db, const std::string& label, std
 
 std::optional<gt3r::game::ModPackage> parse_package(ByteSpan blob, std::string* error) {
     // GT3PKG1. GT4's six body keys, three dealer pictures, six tire pictures (both axles' and each axle's own, still and
-    // turning), ten sounds and car file can exceed the shared engine reader's limit. The wire format and byte limits are the same.
-    constexpr size_t kMaxFiles = 1 + 6 + 3 + 6 + 10;
+    // turning), ten sounds, a dash's five pictures of digits and car file can exceed the shared engine reader's limit. The wire
+    // format and byte limits are the same.
+    constexpr size_t kMaxFiles = 1 + 6 + 3 + 6 + 10 + 5;
     auto bad = [&](const std::string& why) -> std::optional<gt3r::game::ModPackage> {
         fail(error, "package: " + why);
         return std::nullopt;

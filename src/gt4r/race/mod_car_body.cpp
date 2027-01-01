@@ -114,6 +114,10 @@ std::string ModCarBody::key() const {
                                                                 {"|tf1", &tire_path.axle_turning[0]}, {"|tr1", &tire_path.axle_turning[1]}};
     for (const auto& [tag, path] : tires)
         if (!path->empty()) k += tag + *path;
+    if (dash) {
+        k += "|dash " + dash_text;
+        for (const auto& [name, path] : dash_pictures) k += "|" + path;
+    }
     if (donor_fit) {
         char t[64];
         std::snprintf(t, sizeof t, "|df %.0f %.0f %.0f %.0f", double(donor_fit->to_length), double(donor_fit->to_wheelbase), double(donor_fit->to_width), double(donor_fit->to_height));
@@ -176,6 +180,13 @@ std::optional<ModCarBody> mod_car_body(db::SpecDb& db, const std::string& label,
             if (d->wing) out.wing = ModCarBody::WingSpec{d->wing->pos, d->wing->width};
             out.cameras = d->cameras;
             out.materials = d->materials;
+            if ((out.dash = d->dash)) {
+                for (const db::DashText* section : {&d->dash_text, &d->lap_box_text}) {
+                    for (const auto& [key, value] : *section) out.dash_text += key + "=" + value + ";";
+                    out.dash_text += "/";
+                }
+                for (const std::string& picture : d->dash->pictures()) out.dash_pictures[picture] = d->file_path(picture);
+            }
             if (!d->paints.empty()) {
                 const std::array<u8, 3>& c = d->paints[size_t(std::max(paint, 0)) % d->paints.size()].second;
                 out.paint = std::array<float, 3>{c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f};

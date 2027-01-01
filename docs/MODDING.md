@@ -21,6 +21,7 @@ different is how *this* game reads it.
 | PCSX2 texture packs | `replacements/` | [PCSX2 texture packs](#pcsx2-texture-packs) |
 | New cars | `cars/` | [Mod cars](#mod-cars) |
 | The parts a mod car comes with, and the parts its owner can buy | `cars/` | [`[parts]`](#parts-the-parts-a-car-comes-with-and-can-buy) |
+| A mod car's working dash and lap box | `cars/` | [DASH_MODS.md](DASH_MODS.md) |
 | Liveries and paint colors | `liveries/` | [Liveries](#liveries) |
 | New makers and dealers | `makers/` | [Mod makers](#mod-makers) |
 | New wheels at GT Auto | `wheels/` | [Mod wheels](#mod-wheels) |

@@ -6,6 +6,7 @@
 
 #include "gt4r/base/types.h"
 #include "gt4r/formats/db/mod_car_cameras.h"
+#include "gt4r/formats/db/mod_car_dash.h"
 #include "formats/model/car_model.h"
 #include "formats/model/gltf.h"
 #include "scene/model.h"
@@ -14,6 +15,7 @@
 #include "race/car_lamp_list.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -50,6 +52,10 @@ struct ModCarBody {
     std::optional<WingSpec> wing;                 // [model] wing: fitted wing mount and width in glTF frame
     db::ModCarCameras cameras;                    // [model] camera_<name>: the body's own camera places in glTF frame
     std::vector<gt3r::GlbMaterialSettings> materials; // [material.<name>]: its materials' lighting and reflections
+    // [dash], [lap_box]: its working dash, the sections' text (for key()) and its digits' pictures' host files by their names.
+    std::optional<db::ModCarDash> dash;
+    std::string dash_text;
+    std::map<std::string, std::string> dash_pictures;
     // [model] tire / tire_blur and each axle's own (tire_front, tire_rear, tire_blur_front, tire_blur_rear): the host files of
     // the tires' pictures ("" for a key left out), read with tire_reader (db::ModCars::tire_picture) when the model is built.
     struct TirePaths {

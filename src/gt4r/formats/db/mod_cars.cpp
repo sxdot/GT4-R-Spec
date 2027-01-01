@@ -6,6 +6,7 @@
 #include "race/custom_paints.h"
 #include "gt4r/formats/db/car_parts.h"
 #include "gt4r/formats/db/mod_makers.h"
+#include "gt4r/formats/model/dash_glb.h"
 #include "gt4r/script/adc.h"
 
 #include "base/config.h"
@@ -686,6 +687,12 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                                                           : nullptr;
                 if (file) *file = v;
                 known = file != nullptr;
+            } else if (sn == "dash") {
+                known = dash_key(key);
+                if (known) d.dash_text[key] = v;
+            } else if (sn == "lap_box") {
+                known = lap_box_key(key);
+                if (known) d.lap_box_text[key] = v;
             } else if (sn == "reference" || sn == "arcade" || sn == "sound") {
                 // ([reference]: figures for the checking tool; [arcade], [sound]: the other game's)
             } else {
@@ -704,6 +711,15 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
         d.model_time[1].empty() && d.model_time[2].empty()) {
         warn("[paints]: only a body of the mod's own ([model]) takes them; the body car's paints are kept");
         d.paints.clear();
+    }
+    if (!d.dash_text.empty() || !d.lap_box_text.empty()) {
+        std::string why;
+        d.dash = read_dash(d.dash_text, d.lap_box_text, d.max_rpm, &why);
+        if (!d.dash) return fail(why);
+        if (d.model_path(false, 0).empty()) {
+            warn("[dash], [lap_box]: only a body of the mod's own ([model]) takes them");
+            d.dash.reset();
+        } else if (d.dash->objects().empty()) d.dash.reset(); // (nothing to draw)
     }
     if (d.paints.size() > 64) return fail("[paints]: at most 64");
     const std::pair<const char*, std::string*> wheels[] = {{"wheel", &d.wheel}, {"wheel_front", &d.wheel_front}, {"wheel_rear", &d.wheel_rear}};
@@ -1853,6 +1869,32 @@ ModCars::TireReader ModCars::tire_reader() const {
 }
 
 // The cars of a list's files, read; `before`'s files and loaded labels passed over.
+// What a car's [dash] and [lap_box] name that its mod lacks: that much of them is not drawn.
+static void check_dash(const ModCarDef& d, std::vector<std::string>& warnings) {
+    for (const std::string& picture : d.dash->pictures()) {
+        const std::string path = d.file_path(picture);
+        const std::optional<Bytes> png = path.empty() ? std::nullopt : gt3r::read_host_file(path);
+        try {
+            if (!png) throw FormatError("is not in the mod");
+            dash::decode_picture(*png);
+        } catch (const std::exception& e) {
+            warnings.push_back("[dash] the picture " + picture + " " + e.what() + "; its numbers are not shown");
+        }
+    }
+    std::set<std::string> seen;
+    for (const std::string* model : {&d.model_file, &d.model_menu, &d.model_race, &d.model_time[0], &d.model_time[1], &d.model_time[2]}) {
+        const std::string path = d.file_path(*model);
+        if (path.empty() || !seen.insert(path).second || !gt3r::host_path_exists(path)) continue;
+        try {
+            std::string names;
+            for (const std::string& name : dash::missing_objects(path, d.dash->objects())) names += (names.empty() ? "" : ", ") + name;
+            if (!names.empty()) warnings.push_back("[dash] " + *model + " has no object named " + names);
+        } catch (const std::exception&) {
+            // (a body that cannot be read says so where it is drawn)
+        }
+    }
+}
+
 ModCars ModCars::build_list(SpecDb& db, std::string_view list, const std::map<int, std::string>& makers, const ModCars* before) {
     std::vector<ModCarDef> defs;
     std::vector<ModCarStatus> bad;
@@ -1913,6 +1955,7 @@ ModCars ModCars::build_list(SpecDb& db, std::string_view list, const std::map<in
             }
             if (!it->second.empty()) warnings[file].push_back("[sounds]: the file " + *sound + " " + it->second + "; the usual sound is played");
         }
+        if (d->dash) check_dash(*d, warnings[file]);
         if (before && before->def(d->label)) {
             st.label = d->label, st.name = d->name, st.donor = d->donor;
             st.error = "a car of that label is in the game already (the menus read the mods' cars again when they start)";

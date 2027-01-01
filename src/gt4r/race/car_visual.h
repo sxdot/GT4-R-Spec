@@ -328,8 +328,15 @@ public:
     // Appends the car as seen from `eye` and returns the range of body items. The wheels show their turning
     // picture by how far they turn in `step` seconds. Pass false for `wheels` while the pit crew has them.
     // With no `motion`, the moving parts stay at rest.
+    // `dash`: what a mod body's working dash shows (none: at rest); its lit objects' numbers are written in it, and must
+    // outlive the draw.
+    struct DashView {
+        db::ModCarDash::Reading reading;
+        std::vector<u16> shown;
+    };
     BodyItems add_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, float step = 1.0f / 60,
-                        const LodView* view = nullptr, bool wheels = true, const Motion* motion = nullptr) const;
+                        const LodView* view = nullptr, bool wheels = true, const Motion* motion = nullptr, DashView* dash = nullptr) const;
+    bool has_dash() const { return dash_.has_value(); }
     // A wheel away from the car (the pit crew's): in a hub's frame, made as a left one (its outer face at -x); the showroom
     // wheel where the car has one (Options::showroom_car), else the race wheel's nearest level.
     void add_loose_wheel(std::vector<render::DrawItem>& items, int wheel, const render::Mat4& hub) const;
@@ -490,6 +497,14 @@ private:
     float lod_size_ = 0;
     std::array<bool, 4> body_shown_{true, true, true, true}; // per level: the body draws shapes there
     bool own_body_ = false; // a mod's body of its own (a glTF), not the model's
+    // Its working dash: the needles (the tachometer's, the speedometer's), what is lit, and the lit numbers at rest.
+    std::optional<db::ModCarDash> dash_;
+    std::array<std::unique_ptr<render::GpuModel>, 2> dash_needles_;
+    std::unique_ptr<render::GpuModel> dash_lit_;
+    std::vector<u16> dash_rest_;
+    float dash_down_ = 0; // the body's drop (own_body's)
+    void build_dash(const ModCarBody& b, const std::string& name);
+    void add_dash(std::vector<render::DrawItem>& items, const render::Mat4& body, DashView* view) const;
     // Per wheel: whether the body's program draws it (calls 11 + wheel), and the program's matrix there (body frame).
     std::array<bool, 4> wheel_drawn_{true, true, true, true};
     std::array<render::Mat4, 4> wheel_program_{};

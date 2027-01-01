@@ -313,6 +313,9 @@ struct RaceWorld::Impl {
     // Each car's brake ramp (the model's, docs/formats/model.md "Brake lamps"): up 0.25 a step while the brake lamps are
     // on, down 0.25 while off, 0..1; the ghost's of its own. It lights the lamp materials and the brake lamps' glows.
     std::vector<float> brake_ramps;
+    // Each car's dash (a mod body's), in place while its items are drawn; and its blinking light's clock.
+    std::vector<race::CarVisual::DashView> dashes;
+    int dash_clock = 0;
     float ghost_ramp = 0;
     static float ramp_step(float r, bool on) { return std::clamp(r + (on ? 0.25f : -0.25f), 0.0f, 1.0f); }
     // The ramp of car i; before its first step, the brake lamps' state.
@@ -2251,6 +2254,7 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
     // draws (0x451110), the start's hold and the replays too.
     for (auto& [key, visual] : m.visuals_by_model)
         if (visual) visual->animate(setup_.rate.length());
+    m.dash_clock = (m.dash_clock + 1) % 3600;
     m.brake_ramps.resize(cars.size());
     for (size_t i = 0; i < cars.size(); ++i) m.brake_ramps[i] = Impl::ramp_step(m.brake_ramps[i], cars[i].brake_lamps);
     m.ghost_ramp = ghost_state_ ? Impl::ramp_step(m.ghost_ramp, ghost_state_->brake_lamps) : 0.0f;
@@ -2515,7 +2519,9 @@ void tint_scenery(std::vector<render::DrawItem>& items, size_t first, size_t end
 void tint_car(std::vector<render::DrawItem>& items, size_t first, const race::TodLook& look) {
     const float k = std::max(look.car_brightness(), 1e-3f);
     for (size_t i = first; i < items.size(); ++i) {
-        for (size_t c = 0; c < 3; ++c) items[i].tint_rgb[c] = std::clamp(look.car[c] / k, 0.0f, 1.6f);
+        // (not on a dash's lit objects, the car's only items of picked nodes: a light of their own)
+        if (!items[i].nodes)
+            for (size_t c = 0; c < 3; ++c) items[i].tint_rgb[c] = std::clamp(look.car[c] / k, 0.0f, 1.6f);
         items[i].beams = true;
     }
 }
@@ -2534,6 +2540,21 @@ void set_ghost_share(std::vector<render::DrawItem>& items, size_t first, float s
 }
 
 } // namespace
+
+void RaceWorld::set_dash_laps(const race::RaceFlow& flow) {
+    dash_laps_.clear();
+    for (size_t i = 0; i < flow.car_count(); ++i) dash_laps_.emplace_back(flow.lap_ms(i), flow.lap_shown(i));
+}
+
+race::CarVisual::DashView* RaceWorld::dash_of(size_t i, const race::CarState& s) const {
+    if (i >= car_visuals_.size() || !car_visuals_[i]->has_dash()) return nullptr;
+    Impl& m = *impl_;
+    if (m.dashes.size() != car_visuals_.size()) m.dashes.resize(car_visuals_.size()); // (not while a picture's items point into it)
+    race::CarVisual::DashView& d = m.dashes[i];
+    d.reading = {.rpm = int(s.engine_rpm), .gear = s.gear, .speed = s.speed, .player_mph = dash_mph_, .picture = m.dash_clock};
+    if (i < dash_laps_.size()) d.reading.lap_ms = dash_laps_[i].first, d.reading.lap = dash_laps_[i].second;
+    return &d;
+}
 
 // A car's moving drivers, posed once a picture.
 void RaceWorld::Impl::add_drivers(std::vector<render::DrawItem>& out, size_t car, const race::CarState& s, const RVec& eye, const race::CarVisual::LodView* lod) {
@@ -2899,7 +2920,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
         // The pit scene runs in the race and in playback of its log. Car states alone have no crew.
         const bool pit = (m.live_cars || playing_) && i == focus && m.pit_scene && m.pit_scene->active(i);
         const bool wheels = !(pit && m.pit_scene->wheels_off(i));
-        const auto body_items = car_visuals_[i]->add_items(m.items, cars[i], pose.eye, dt, &lod_view_of, wheels, m.motion(i));
+        const auto body_items = car_visuals_[i]->add_items(m.items, cars[i], pose.eye, dt, &lod_view_of, wheels, m.motion(i), dash_of(i, cars[i]));
         m.detail.add_items(i, first, m.items.size());
         set_lamp(m.items, first, m.brake_ramp(i, cars[i]));
         if (const float a = car_alpha(i); a < 1)
@@ -3669,7 +3690,7 @@ void RaceWorld::render_mirror(Ui& ui, const SDL_FRect& rect, std::span<const rac
         car_visuals_[i]->add_shadow_items(m.mirror_items, cars[i], light, &shadow_view);
         const size_t first = m.mirror_items.size();
         m.add_drivers(m.mirror_items, i, cars[i], pose.eye, &lod_view);
-        car_visuals_[i]->add_items(m.mirror_items, cars[i], pose.eye, half <= 0 ? setup_.rate.length() : 0.0f, &lod_view, true, m.motion(i));
+        car_visuals_[i]->add_items(m.mirror_items, cars[i], pose.eye, half <= 0 ? setup_.rate.length() : 0.0f, &lod_view, true, m.motion(i), dash_of(i, cars[i]));
         set_lamp(m.mirror_items, first, m.brake_ramp(i, cars[i]));
         if (light) light_items(m.mirror_items, first, *light);
         if (tod_.active()) tint_car(m.mirror_items, first, look);
