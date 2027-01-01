@@ -307,7 +307,7 @@ static void log_mod_cars(const ModCars& m) {
         if (!s.loaded()) LOG_WARN("Mod car %s (%s): %s", s.label.c_str(), s.mod.c_str(), s.error.c_str());
         else
             for (const std::string& w : s.warnings)
-                if (w.rfind("[parts", 0) == 0 || w.rfind("[sounds", 0) == 0) LOG_WARN("Mod car %s (%s): %s", s.label.c_str(), s.mod.c_str(), w.c_str());
+                if (w.rfind("[parts", 0) == 0 || w.rfind("[sounds", 0) == 0 || w.rfind("[dash", 0) == 0) LOG_WARN("Mod car %s (%s): %s", s.label.c_str(), s.mod.c_str(), w.c_str());
     }
 }
 
