@@ -2522,7 +2522,7 @@ void tint_car(std::vector<render::DrawItem>& items, size_t first, const race::To
         // (not on a dash's lit objects, the car's only items of picked nodes: a light of their own)
         if (!items[i].nodes)
             for (size_t c = 0; c < 3; ++c) items[i].tint_rgb[c] = std::clamp(look.car[c] / k, 0.0f, 1.6f);
-        items[i].beams = true;
+        items[i].beams = !items[i].nodes; // (nor do headlights brighten them)
     }
 }
 
