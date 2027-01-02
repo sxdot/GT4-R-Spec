@@ -2550,12 +2550,16 @@ void light_items(std::vector<render::DrawItem>& items, size_t first, const race:
     }
 }
 
+// Whether lamps (the cars' headlights, a mod course's own) light the item: not the sky, a small dome round the eye that they
+// would reach (CourseScene::add_items: in order and without fog, as the sun's disc on it).
+bool lamps_light(const render::DrawItem& it) { return !it.background && !(it.in_order && it.no_fog); }
+
 // The hour's color (race/time_of_day.h) on the items from `first` to `end`: the scenery's, or the sky's on the sky.
 void tint_scenery(std::vector<render::DrawItem>& items, size_t first, size_t end, const race::TodLook& look) {
     for (size_t k = first; k < std::min(end, items.size()); ++k) {
         items[k].tint_rgb = items[k].background ? look.sky : look.scenery;
         items[k].light_scale[2] *= look.sun; // (the road's sheen: the sun's)
-        items[k].beams = !items[k].background;
+        items[k].beams = lamps_light(items[k]);
     }
 }
 // And on a car's items: the light's color. Its brightness is in the car's light (collect).
@@ -3122,7 +3126,7 @@ void RaceWorld::add_course_lights(render::DrawOptions& o, std::vector<render::Dr
     }
     // (The clock's race has its items marked with the hour's color: tint_scenery, tint_car.)
     if (!o.beams.empty() && !tod_.active())
-        for (render::DrawItem& it : items) it.beams = !it.background;
+        for (render::DrawItem& it : items) it.beams = lamps_light(it);
 }
 
 std::vector<render::DrawOptions::Beam> RaceWorld::head_beams(std::span<const race::CarState> cars, const RVec& eye, float strength) const {
