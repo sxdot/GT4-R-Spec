@@ -1,6 +1,7 @@
 #include "gt4r/formats/db/specdb.h"
 
 #include "gt4r/formats/course/course_recipe.h"
+#include "vfs/vfs.h"
 
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/formats/db/mod_makers.h"
@@ -754,6 +755,8 @@ void SpecDb::read_mod_courses(std::string_view list) {
             if (disc_labels->id(c.label)) throw FormatError("the disc has a course " + c.label);
             if (!taken.insert(c.label).second) throw FormatError("a mod of higher priority has a course " + c.label);
             c.weather = gt3r::course::course_weather(*ini);
+            const std::string folder = c.file.substr(0, c.file.size() - (c.label.size() + std::string_view("/courses/.ini").size()));
+            c.lights = course::course_lights(*ini, [&](const std::string& p) { return gt3r::read_mod_folder_file(folder, p); });
             c.menu = read_mod_course_menu(*ini, c.file);
             course_display(c);
             // The row: its base's (a disc course by its label), else Tsukuba's: a paved circuit with a rolling start, fuel and B-spec.
@@ -838,6 +841,11 @@ const gt3r::Tex1::Image* SpecDb::mod_course_image(const CoursePicture& what) {
 gt3r::course::CourseWeather SpecDb::course_weather(const std::string& label) {
     const ModCourse* c = mod_course(label);
     return c ? c->weather : gt3r::course::CourseWeather{};
+}
+
+course::CourseLights SpecDb::course_lights(const std::string& label) {
+    const ModCourse* c = mod_course(label);
+    return c ? c->lights : course::CourseLights{};
 }
 
 std::vector<CourseEntry> SpecDb::courses() {

@@ -970,6 +970,58 @@ first. For a course file made by hand use `gt4tool course-import <course.glb> <o
 - Players can also choose their own start and finish on it, in Quick race, the Event creator and the campaign creator.
 - `open = yes` with a `base` from the disc and no road of its own makes one run of that lap: a quick way to try it.
 
+### Lights at night
+
+A mod course can have lamps of its own that come on by themselves for a night race, or as the clock reaches dusk, and go off
+again by day. Each lamp has a glow you see and throws a pool of light on the road, the scenery and the cars. Add a `[lights]`
+section to the course's `.ini`:
+
+```ini
+[lights]
+when = night                 ; night (the default), always, or hours: 18:30-6
+color = 1 0.85 0.6           ; for every lamp after this line, until changed
+light = 25                   ; how far each one lights, in metres
+lamp = 120.5 8 -340          ; a lamp: its place, x y z
+lamp = 160.5 8 -340 faces 0 -1 0 spread 100
+lamp = 200 2 -310 color 1 0 0 size 0.4 light 6 flash 1
+```
+
+or place the lamps in Blender and name the file:
+
+```ini
+[lights]
+when = night
+from = parts/lights.glb
+```
+
+| `when` | The lamps are lit |
+|---|---|
+| `night` | on a course made for the night; with *Time of day*, they fade in at dusk and out at dawn, with the cars' lamps |
+| `always` | day and night (a tunnel) |
+| `18:30-6` | with *Time of day*, between these hours of the clock; at the course's own time of day, as `night` |
+
+| After a lamp's place, or on a line of its own | |
+|---|---|
+| `color r g b` | 0 to 1 each (`1 0.85 0.6`, a warm white) |
+| `light n` | how far it lights what is around it, in metres, 0 to 200 (22). `0` is a glow only |
+| `bright n` | how strong it is, 0 to 4 (1) |
+| `size n` | how large its glow is, 0 to 20 (1, a street lamp). `0` lights without a glow |
+| `faces x y z` | the way it shines (`0 -1 0` is straight down). Without it, it lights all round |
+| `spread n` | how wide a lamp that `faces` a way shines, in degrees, 2 to 180 (120) |
+| `flash n`, `phase n` | flashes a second (0, steady), and where in its turn it starts, 0 to 1 (`0.5` for the other lamp of a pair) |
+
+**Places** are in metres, in the axes of the course's `.glb` (`gt4tool course-glb`): Y is up. A point Blender shows at
+`X Y Z` is written `X Z -Y`.
+
+**From Blender:** open the course's `.glb`, add **Point** or **Spot** lights where the lamps are, select them and export with
+**Include → Selected Objects** and **Data → Lighting** (Punctual Lights) on. A light's color, its *Custom Distance* (as
+`light`) and a spot's size (as `spread`) come along; its power does not: use `bright`. Sun lights are left out. With
+**Custom Properties** on, a light's own properties named `size`, `light`, `bright`, `spread`, `flash` or `phase` count too.
+
+A course can have 256 lamps. The light of the nearest 16 is drawn at once (8 when many cars have their headlights on), and
+the glows of the nearest 100 in view. Nothing casts a shadow from them. They are looks only: they change neither the
+driving nor lap times, and players who join online get them with the course.
+
 ### Editing a course in Blender
 
 ```bash

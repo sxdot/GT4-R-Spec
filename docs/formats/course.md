@@ -246,6 +246,12 @@ course of its own, with slot 50 only on the wet one. The driving line, the billb
 the ambience, the smoke, glare, particle, streak and race display pictures and the camera motions are the same. A dry course made to look like the wet Tsukuba takes
 `sky` and `environment` from it as parts, and `like` for the wet settings alone.
 
+**The lamps** (`[lights]`; `formats/course/course_lights.*`, test `test_course_lights.cpp`; the keys are in
+[MODDING.md](../MODDING.md#lights-at-night)). Kept by the database beside the weather, not in the course file. The glows are
+drawn by the shared engine's car lamps (`CarLampGlows`, one round lamp without a direction each), the light around them by
+its headlight beams (`DrawOptions::Beam` with a `range`: `patches/engine/zzzzzzzzz-course-lights.patch`), 16 at most with the
+cars' beams, the nearest first (`RaceWorld::add_course_lights`).
+
 **The weather** (`[weather]`; the shared engine's `formats/course/course_weather.*` and `race/weather.*`). Effects the
 race draws and plays over a mod course, none of them in the course file: a recipe makes the same `crs/<label>` with or
 without `[weather]` (`gt4tool course-recipe` leaves it out; test `course_recipe_small`), and the cars drive as they would

@@ -920,6 +920,10 @@ private:
     race::TimeOfDay tod_;
     // The headlight beams of the cars nearest the eye, for View3D (none by day).
     std::vector<gt3r::render::DrawOptions::Beam> head_beams(std::span<const race::CarState> cars, const gt3r::render::Vec3& eye, float strength) const;
+    // A mod course's own lamps ([lights]): how far they are lit now, and the light they throw added to a view's options (its
+    // items marked to take it).
+    float course_light_level() const;
+    void add_course_lights(gt3r::render::DrawOptions& o, std::vector<gt3r::render::DrawItem>& items, const gt3r::render::Vec3& eye, const gt3r::render::Vec3& ahead) const;
     gt3r::render::DrawOptions::PostGrade grade_;
     std::optional<race::GlowFilter> glow_; // the course's glow filter (race/glow_filter.h)
     bool snapshot_ = false, keep_last_ = false;

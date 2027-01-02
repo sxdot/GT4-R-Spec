@@ -21,6 +21,7 @@
 #include "gt4r/audio/race_tables.h"
 #include "audio/audio_engine.h"
 #include "gt4r/formats/course/course_file.h"
+#include "gt4r/formats/course/course_lights.h"
 #include "gt4r/formats/db/car_parts.h"
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/formats/db/mod_wheels.h"
@@ -247,6 +248,12 @@ struct RaceWorld::Impl {
     gt3r::race::CarLampGlows car_lamps;
     gt3r::race::CarLampGlows car_lamps_lit; // a daytime race's: the cars lit whatever the course (CarVisual::lamp_level)
     std::vector<gt3r::race::CarLampGlows::Car> glow_cars;
+    // A mod course's own lamps ([lights]; course_lights.h): their glows, drawn as a car's round lamps, one set a lamp (its
+    // occlusion history goes by its record's place in memory).
+    course::CourseLights course_lights;
+    gt3r::race::CarLampGlows course_glows;
+    std::vector<gt3r::race::CarLampSet> course_lamps;
+    std::vector<std::pair<float, size_t>> near_lamps;
     std::vector<gt3r::race::CarOccluder> glow_blockers; // the drawn cars, bodies and wheels
     // The sun's and the glows' ray tests' histories (OcclusionHistory), one per view (by its View3D).
     std::unordered_map<const render::View3D*, gt3r::race::OcclusionHistory> occlusion;
@@ -700,6 +707,26 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup, RaceParts kept) : app_(a
         Bytes lit(env0.begin(), env0.end());
         lit[0x11] = u8(lit[0x11] | 0x80);
         m.car_lamps_lit.load(app.renderer(), &gpu, lit, flare);
+    }
+    // A mod course's own lamps, read the same way.
+    if (app.db()) m.course_lights = app.db()->course_lights(setup.course);
+    if (m.course_lights.any() && env0.size() >= 0x14) {
+        Bytes lit(env0.begin(), env0.end());
+        lit[0x11] = u8(lit[0x11] | 0x80);
+        m.course_glows.load(app.renderer(), &gpu, lit, flare);
+        gt3r::race::LampType type; // (sizes for a street lamp; a record's own multiply them)
+        type.rgb = {1, 1, 1}, type.intensity = 1, type.glow = 3.5f, type.halo = 0.6f, type.halo_gain = 2;
+        type.att_c = 1, type.att_l = 0.004f, type.max_dist = 500;
+        m.course_glows.set_type(type);
+        m.course_lamps.resize(m.course_lights.lamps.size());
+        for (size_t i = 0; i < m.course_lamps.size(); ++i) {
+            const course::CourseLight& l = m.course_lights.lamps[i];
+            gt3r::race::CarLampRecord r;
+            r.pos = r.test = RVec{l.pos[0], l.pos[1], l.pos[2]};
+            r.xaxis = {1, 0, 0}, r.a = r.b = l.size;
+            m.course_lamps[i].head.push_back(r);
+        }
+        LOG_INFO("Race: %zu lamps of the course's own", m.course_lamps.size());
     }
     if (setup.reflection && !course_->reflection_course().empty()) {
         const bool gt4 = !(app.db() && app.db()->prologue());
@@ -3018,6 +3045,7 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     o = draw_options(*course_, far, !app_.db()->prologue());
     // (With the optional full lighting too: its own headlights hardly show on a course darkened by the hour.)
     if (tod_.active() && look.lamps > 0) o.beams = head_beams(cars, pose.eye, look.lamps);
+    add_course_lights(o, m.items, pose.eye, RVec{-pose.view.at(2, 0), -pose.view.at(2, 1), -pose.view.at(2, 2)});
     const float scale = course_->color_scale();
     race::draw_at_picture_scale(o, scale);
     race::light_at_picture_scale(m.items, 0, scale);
@@ -3052,6 +3080,51 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     return s;
 }
 
+// The cars whose headlight beams are drawn: the nearest (the rest of the beams are the course's own lamps').
+constexpr size_t kHeadBeams = 8;
+
+float RaceWorld::course_light_level() const {
+    const Impl& m = *impl_;
+    if (!m.course_lights.any()) return 0;
+    if (!tod_.active()) return m.course_lights.level(std::nullopt, 0, night_);
+    return m.course_lights.level(tod_.hour(weather_seconds()), day_look().lamps, false);
+}
+
+// The light a mod course's own lamps throw around them: the nearest ones' that the view can have before it, the farthest of
+// them coming on as they come near.
+void RaceWorld::add_course_lights(render::DrawOptions& o, std::vector<render::DrawItem>& items, const RVec& eye, const RVec& ahead) const {
+    const float level = course_light_level();
+    if (level <= 0) return;
+    Impl& m = *impl_;
+    const double now = weather_seconds();
+    m.near_lamps.clear();
+    for (size_t i = 0; i < m.course_lights.lamps.size(); ++i) {
+        const course::CourseLight& l = m.course_lights.lamps[i];
+        if (l.light <= 0 || l.bright <= 0) continue;
+        const RVec d = RVec{l.pos[0], l.pos[1], l.pos[2]} - eye;
+        if (render::dot(d, ahead) < -l.light) continue;
+        m.near_lamps.emplace_back(std::max(render::length(d) - l.light, 0.0f), i);
+    }
+    const size_t room = size_t(render::DrawOptions::kMaxBeams) - std::min(o.beams.size(), size_t(render::DrawOptions::kMaxBeams));
+    std::sort(m.near_lamps.begin(), m.near_lamps.end());
+    const float end = m.near_lamps.size() > room ? std::max(m.near_lamps[room].first, 1e-3f) : 0.0f;
+    for (size_t k = 0; k < std::min(room, m.near_lamps.size()); ++k) {
+        const course::CourseLight& l = m.course_lights.lamps[m.near_lamps[k].second];
+        render::DrawOptions::Beam b;
+        b.pos = {l.pos[0], l.pos[1], l.pos[2]};
+        b.fwd = l.faces() ? RVec{l.dir[0], l.dir[1], l.dir[2]} : RVec{0, -1, 0};
+        b.strength = level * l.bright * l.flashing(now);
+        if (end > 0) b.strength *= std::clamp((end - m.near_lamps[k].first) / (0.3f * end), 0.0f, 1.0f);
+        if (b.strength <= 0) continue;
+        b.range = l.light, b.rgb = l.rgb;
+        if (l.faces()) b.cos_outer = std::cos(l.spread * 0.5f * 0.01745329f), b.cos_inner = std::cos(l.spread * 0.25f * 0.01745329f);
+        o.beams.push_back(b);
+    }
+    // (The clock's race has its items marked with the hour's color: tint_scenery, tint_car.)
+    if (!o.beams.empty() && !tod_.active())
+        for (render::DrawItem& it : items) it.beams = !it.background;
+}
+
 std::vector<render::DrawOptions::Beam> RaceWorld::head_beams(std::span<const race::CarState> cars, const RVec& eye, float strength) const {
     std::vector<std::pair<float, render::DrawOptions::Beam>> all;
     for (size_t i = 0; i < std::min(cars.size(), car_visuals_.size()) && !cars_hidden_; ++i) {
@@ -3070,7 +3143,7 @@ std::vector<render::DrawOptions::Beam> RaceWorld::head_beams(std::span<const rac
         all.emplace_back(render::dot(d, d), b);
     }
     std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-    if (all.size() > size_t(render::DrawOptions::kMaxBeams)) all.resize(size_t(render::DrawOptions::kMaxBeams));
+    if (all.size() > kHeadBeams) all.resize(kHeadBeams);
     std::vector<render::DrawOptions::Beam> out;
     for (const auto& [d, b] : all) out.push_back(b);
     return out;
@@ -3221,6 +3294,34 @@ void RaceWorld::draw_view(Ui& ui, render::View3D& view3d, const SDL_FRect& rect,
     hist.begin(pose.eye, pose.view);
     m.sun.add(m.overlay, rect, pose.view, frustum, m.sun.params().visibility(pose.eye, pose.fovy(), hits, &hist) * (tod_.active() ? day_look().sun : 1.0f));
     m.lamps.add(m.overlay, rect, pose.view, pose.eye, frustum, blocked, &proj, &hist, hdr_forward);
+    if (const float level = m.course_glows.active() ? course_light_level() : 0.0f; level > 0) {
+        // The course's own lamps' glows, the nearest first (the glows drawn are so many at most), each a little towards the eye
+        // (out of the lamp's own model).
+        m.near_lamps.clear();
+        const double now = weather_seconds();
+        for (size_t i = 0; i < m.course_lamps.size(); ++i) {
+            const course::CourseLight& l = m.course_lights.lamps[i];
+            gt3r::race::CarLampRecord& r = m.course_lamps[i].head.front();
+            const RVec d = r.pos - pose.eye;
+            const float far_off = render::length(d), lit = l.bright * l.flashing(now);
+            if (l.size <= 0 || lit <= 0 || far_off < 1e-3f) continue;
+            r.view_axis = d * (1.0f / far_off);
+            // One that faces a way glows less from behind.
+            const float front = l.faces() ? -(l.dir[0] * r.view_axis.x + l.dir[1] * r.view_axis.y + l.dir[2] * r.view_axis.z) : 1.0f;
+            const float seen = lit * std::clamp(0.35f + 0.65f * (front + 0.3f) / 0.6f, 0.35f, 1.0f);
+            for (size_t c = 0; c < 3; ++c) r.rgb[c] = l.rgb[c] * seen;
+            m.near_lamps.emplace_back(far_off, i);
+        }
+        std::sort(m.near_lamps.begin(), m.near_lamps.end());
+        m.glow_cars.clear();
+        for (const auto& [far_off, i] : m.near_lamps) {
+            gt3r::race::CarLampGlows::Car g;
+            g.lamps = &m.course_lamps[i], g.slot = int(i);
+            m.glow_cars.push_back(g);
+        }
+        m.course_glows.set_strength(level);
+        m.course_glows.add(m.overlay, rect, pose.view, pose.eye, frustum, m.glow_cars, blocked, &proj, &hist);
+    }
     if (!hdr_forward) {
         if (gt3r::race::CarLampGlows& glows = m.car_lamps.active() && !tod_.active() ? m.car_lamps : m.car_lamps_lit; glows.active()) {
             // The cars' lamps (RaceCarModel::vf36: none at lamp level 0): at night every car's, by day the lit cars' (the pace
@@ -3726,6 +3827,7 @@ void RaceWorld::render_mirror(Ui& ui, const SDL_FRect& rect, std::span<const rac
         o.fog_max = std::clamp(1.0f - env.mirror_fog_b, 0.0f, 1.0f);
         for (int i = 0; i < 3; ++i) o.fog_color[i] = std::clamp(env.mirror_fog_rgb[size_t(i)], 0.0f, 1.0f);
     }
+    add_course_lights(o, m.mirror_items, pose.eye, lod_view.forward);
     race::draw_at_picture_scale(o, course_->color_scale());
     race::light_at_picture_scale(m.mirror_items, 0, course_->color_scale());
     if (v.view && v.env_ready) o.env_cube = v.view->env_cube(), o.env_gt3_lookup = true;

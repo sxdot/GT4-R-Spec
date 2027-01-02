@@ -69,6 +69,9 @@ Named named_by(const gt3r::IniDocument& ini, const std::string& label) {
     if (const gt3r::IniDocument::Section* parts = ini.find("parts"))
         for (const auto& [key, value] : parts->entries) source(value);
     source(ini.get("conditions", "like").value_or(""));
+    if (const gt3r::IniDocument::Section* lights = ini.find("lights"))
+        for (const auto& [key, value] : lights->entries)
+            if (key == "from" && !value.empty()) add(out.files, value);
     for (const char* key : {"photo", "logo", "map", "thumb"})
         if (const std::string v = ini.get("pictures", key).value_or(""); !v.empty()) add(out.pictures, v);
     return out;

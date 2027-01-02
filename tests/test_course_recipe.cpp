@@ -271,6 +271,8 @@ TEST(disc_course_recipe_mod) {
     write("courses/nowhere.ini", "[course]\nbase = nowhere\n");     // no such course
     write("courses/muddy.ini", "[course]\nsurface = dirt\nbase = autumn\n[conditions]\nroad = wet\n");
     write("courses/storm.ini", "[course]\nbase = tsukuba\n[conditions]\nroad = wet\nlike = tsukuba_wet\n[weather]\nrain = heavy\nlightning = on\ndarkness = 0.25\n");
+    write("courses/lit_ring.ini", "[course]\nbase = tsukuba\n[lights]\nlamp = 1 5 2\nlamp = 9 5 2 faces 0 -1 0\n");
+    write("courses/bad_lamp.ini", "[course]\nbase = tsukuba\n[lights]\nlamp = here\n");
     write("courses/bad_storm.ini", "[course]\nbase = tsukuba\n[weather]\nrain = buckets\n");
     write("courses/duel.ini", "[course]\nbase = tsukuba\ncars = 2\n");
     write("courses/crowd.ini", "[course]\nbase = tsukuba\ncars = 7\n"); // more than a race holds
@@ -312,7 +314,7 @@ TEST(disc_course_recipe_mod) {
     for (const db::SpecDb::ModCourse& c : sdb.mod_courses())
         if (c.mod == "a_first") second += !c.id && !c.error.empty();
         else listed[c.label] = &c;
-    CHECK(second == 1 && listed.size() == 15 && listed["CAPITALS"]->id);
+    CHECK(second == 1 && listed.size() == 17 && listed["CAPITALS"]->id);
     CHECK(!listed["canyon_wet"]->id);
     size_t events = 0;
     for (const db::ModEventStatus& e : sdb.mod_events().statuses()) {
@@ -326,6 +328,8 @@ TEST(disc_course_recipe_mod) {
     CHECK(listed["storm"]->id && listed["storm"]->weather.rain == 1.0f && listed["storm"]->weather.lightning && listed["storm"]->weather.darkness == 0.25f);
     CHECK(!listed["bad_storm"]->id && !listed["bad_storm"]->error.empty());
     CHECK(sdb.course_weather("storm") == listed["storm"]->weather && !sdb.course_weather("autumn_wet").any() && !sdb.course_weather("tsukuba").any());
+    CHECK(!listed["storm"]->lights.any() && listed["lit_ring"]->id && sdb.course_lights("lit_ring").lamps.size() == 2 && !sdb.course_lights("tsukuba").any());
+    CHECK(!listed["bad_lamp"]->id && !listed["bad_lamp"]->error.empty());
     const std::optional<gt3r::IniDocument> storm = gt3r::IniDocument::load((mod / "courses/storm.ini").generic_string());
     CHECK(storm && vfs->read("crs/storm") == course::build_course_recipe(gt3r::IniDocument::parse("[course]\nbase = tsukuba\n[conditions]\nroad = wet\nlike = tsukuba_wet\n"), "storm", s));
     CHECK(listed["autumn_wet"]->id && listed["autumn_wet"]->name == "Autumn Ring Wet" && listed["autumn_wet"]->mod == "wet");

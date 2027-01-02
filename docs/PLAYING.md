@@ -699,6 +699,9 @@ lightning = on              ; on | off: the picture flashing now and then, thund
 darkness = 0.35             ; 0..1: the share of light taken from the picture (an overcast sky comes from [parts])
 ```
 
+It may have **lamps of its own** (`[lights]`) that come on at night, or at dusk as the clock runs, and go off by day:
+[MODDING.md](MODDING.md#lights-at-night).
+
 The flashes come at the same moments in a race, its replay and its photos. Settings > Display > *Weather effects* shows all
 of it, fewer raindrops, or none (docs/formats/course.md "Course recipes" has a thunderstorm on Tsukuba).
 

@@ -5,6 +5,7 @@
 // docs/formats/database.md.
 
 #include "gt4r/base/types.h"
+#include "gt4r/formats/course/course_lights.h"
 #include "gt4r/formats/db/mod_course_menu.h"
 #include "formats/course/course_weather.h"
 
@@ -179,6 +180,7 @@ public:
         float open_start = -1, open_finish = -1;
         ModCourseMenu menu;  // its [menu]
         gt3r::course::CourseWeather weather;
+        course::CourseLights lights; // its [lights] (course_lights.h)
         std::string base;     // the disc course it starts from; empty: none, or a file of the mod
         int cars = 6;         // the most cars on it
         int surface = 0;      // 0 dry, 1 wet, 2 dirt, 3 snow
@@ -200,6 +202,7 @@ public:
     const gt3r::Tex1::Image* mod_course_screen(const std::string& label);
     // A course's weather: a loaded mod course's [weather], none for the disc's courses.
     gt3r::course::CourseWeather course_weather(const std::string& label);
+    course::CourseLights course_lights(const std::string& label); // (and its [lights])
 
     // The mods' cars (mod_cars.h): the cars of the files the reader lists (gt3r::Vfs::kModCarsList), worked out when the first
     // table, label list or pool is read and added to each as it is. `makers` (menu::ProgramTables::makers) match a car's
