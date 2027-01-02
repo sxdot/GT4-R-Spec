@@ -6502,6 +6502,8 @@ public:
         if (v.is_quick_race) setup_.fuel_usage = race_->world().setup().fuel_usage;
         setup_.event_row = race_->world().setup().event_row;
         run_tire_wear_ = race_->world().setup().tire_wear;
+        for (const char* k : {race::TimeOfDay::kHourOption, race::TimeOfDay::kSpeedOption}) // (the event's, or the one chosen)
+            if (const auto at = race_->world().setup().options.find(k); at != race_->world().setup().options.end()) run_day_.insert(*at);
         run_fuel_usage_ = race_->world().setup().fuel_usage;
         // The restored run was built without a start of its own (the snapshot holds where it is): the next run on this screen
         // builds the race again (rebuild_resumed). The player's settings stay the player's; without the menus, Exit leaves.
@@ -9264,7 +9266,12 @@ private:
             const auto& series = menus_->game().series;
             race_->set_last_race(series.race_count > 0 && series.races_run + 1 >= series.race_count);
         }
-        race_->set_run_options(laps_to_run(), setup_, run_tire_wear_, run_fuel_usage_);
+        if (run_day_.empty()) race_->set_run_options(laps_to_run(), setup_, run_tire_wear_, run_fuel_usage_);
+        else {
+            Setup next = setup_;
+            for (const auto& [k, v] : run_day_) next.options[k] = v;
+            race_->set_run_options(laps_to_run(), next, run_tire_wear_, run_fuel_usage_);
+        }
         race_->set_player(player_choice());
         if (menus_) {
             race_->set_ghost_option(settings_.ghost);
@@ -10624,7 +10631,9 @@ private:
                 run.fuel_usage = run_fuel_usage_;
                 run.run_start = points[0], run.run_finish = points[1];
                 run.laps = laps_to_run();
-                event_day(app, setup_, race_code, run.options);
+                run_day_.clear();
+                event_day(app, setup_, race_code, run_day_);
+                for (const auto& [k, v] : run_day_) run.options[k] = v;
                 race_ = std::make_unique<Race>(app, run, cars_, race_code, std::move(kept));
             }
             { // a recent event: the kind of run (the Discord status's words), its course and the player's car
@@ -10879,6 +10888,7 @@ private:
     std::string pause_result_;
     bool pause_exit_ = false, pause_retry_ = false;
     bool writing_suspend_ = false, leaving_ = false, career_linked_ = false;
+    WorldSetup::Options run_day_; // the time of day the current race's event gives it (event_day), over the one chosen
     TireWearSetting run_tire_wear_ = TireWearSetting::Default; // the current race's resolved tire wear (Race::set_run_options)
     FuelUsageSetting run_fuel_usage_ = FuelUsageSetting::Default; // the current race's resolved fuel usage (Race::set_run_options)
     bool resumed_ = false; // a resumed race's world, built without a start of its own (rebuild_resumed)
