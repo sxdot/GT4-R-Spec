@@ -1923,7 +1923,10 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
             return text(b);
         });
         static_fn(*cls, "GetUnitOfPower", [s](Vm&, const Value&, Args) { return text(s->power_unit().name); });
-        static_fn(*cls, "GetPowerForDisplay", [s](Vm&, const Value&, Args a) { return number(s32(std::lround(arg_number(a, 0) * s->power_unit().factor))); });
+        // (a text's number too: Spec II's page of an event gives the limit as its CustomRegulations file has it, "350")
+        static_fn(*cls, "GetPowerForDisplay", [s](Vm&, const Value&, Args a) {
+            return number(s32(std::lround((a.empty() ? 0.0f : script::value_float(a[0])) * s->power_unit().factor)));
+        });
         static_fn(*cls, "GetUnitOfTorque", [s](Vm&, const Value&, Args) { return text(s->torque_unit().name); });
         static_fn(*cls, "GetTorqueForDisplay", [s](Vm&, const Value&, Args a) { return Value::number(arg_number(a, 0) * s->torque_unit().factor); });
         static_fn(*cls, "GetUnitOfMass", [miles](Vm&, const Value&, Args) { return text(miles() ? "lbs" : "kg"); });
@@ -1955,7 +1958,8 @@ void install_game_natives(Runtime& rt, script::Module& menu) {
         auto cls = make_class(menu, "MUtility");
         // The money: "--" for nothing, else with commas (0x42E6B8); a time in ms (0x42E478).
         static_fn(*cls, "GetMoneyString", [r](Vm&, const Value&, Args a) {
-            return text(money_text(a.empty() ? 0 : a[0].kind == Kind::Int ? s64(a[0].i) : s64(a[0].as_float()), money_factor(*r)));
+            // (a text's number too: the price limits of Spec II's events, as the power limits above)
+            return text(money_text(a.empty() ? 0 : a[0].kind == Kind::Float ? s64(a[0].f) : s64(script::value_int(a[0])), money_factor(*r)));
         });
         static_fn(*cls, "GetTimeString", [](Vm&, const Value&, Args a) { return text(time_text(u32(arg_int(a, 0, s32(kNoTime))))); });
         static_fn(*cls, "GetFormatString", [](Vm& vm, const Value&, Args a) {

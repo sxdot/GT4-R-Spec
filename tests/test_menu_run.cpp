@@ -319,6 +319,14 @@ TEST(menu_money_text_japan) {
         CHECK(call(vm, game, "getTotalPrizeMoney").as_string() == (jp ? "150,000" : "1,500"));
         CHECK(call(vm, utility, "GetMoneyString", {Value::integer(149880)}).as_string() == (jp ? "14,988,000" : "149,880"));
         CHECK(call(vm, utility, "GetMoneyString", {Value::integer(0)}).as_string() == "--");
+        // (the limits of Spec II's events come as the text of their files)
+        CHECK(call(vm, utility, "GetMoneyString", {Value::string("30000")}).as_string() == (jp ? "3,000,000" : "30,000"));
+        const Value unit = vm.attribute(vm.lookup("menu"), "MUnit");
+        rt.game().options["unit_power"] = std::string("CV");
+        CHECK(call(vm, unit, "GetPowerForDisplay", {Value::string("350")}).i == 350);
+        CHECK(call(vm, unit, "GetPowerForDisplay", {Value::integer(350)}).i == 350);
+        rt.game().options["unit_power"] = std::string("HP");
+        CHECK(call(vm, unit, "GetPowerForDisplay", {Value::string("350")}).i == 345);
         CHECK(call(vm, utility, "GetPriceMagnification").i == (jp ? 100 : 1));
         call(vm, game, "incScore", {Value::integer(1234)});
         CHECK(call(vm, game, "getScore").as_string() == "1,234"); // (the score is not money)

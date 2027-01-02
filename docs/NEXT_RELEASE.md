@@ -39,6 +39,9 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 - **The Mods page counts a mod's courses**, and a mod's own page says where each one is in Arcade and Gran Turismo mode ("World Circuits, at the end")
 - **A track mod with a wrong picture path can be hosted online**: the picture is left out, where it used to be an error for the host
 
+### Spec II
+- **Power and price limits show again**: Clubman League (350 PS), two other events with a power limit (500 and 300 PS) and the events with a price limit showed 0 or nothing in their rules. The limits themselves already held
+
 <!-- POST: end -->
 
 ---
