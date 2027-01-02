@@ -253,7 +253,7 @@ struct RaceWorld::Impl {
     course::CourseLights course_lights;
     gt3r::race::CarLampGlows course_glows;
     std::vector<gt3r::race::CarLampSet> course_lamps;
-    std::vector<std::pair<float, size_t>> near_lamps;
+    std::vector<std::pair<float, size_t>> nearest_course_lamps;
     std::vector<gt3r::race::CarOccluder> glow_blockers; // the drawn cars, bodies and wheels
     // The sun's and the glows' ray tests' histories (OcclusionHistory), one per view (by its View3D).
     std::unordered_map<const render::View3D*, gt3r::race::OcclusionHistory> occlusion;
@@ -3097,24 +3097,24 @@ void RaceWorld::add_course_lights(render::DrawOptions& o, std::vector<render::Dr
     if (level <= 0) return;
     Impl& m = *impl_;
     const double now = weather_seconds();
-    m.near_lamps.clear();
+    m.nearest_course_lamps.clear();
     for (size_t i = 0; i < m.course_lights.lamps.size(); ++i) {
         const course::CourseLight& l = m.course_lights.lamps[i];
         if (l.light <= 0 || l.bright <= 0) continue;
         const RVec d = RVec{l.pos[0], l.pos[1], l.pos[2]} - eye;
         if (render::dot(d, ahead) < -l.light) continue;
-        m.near_lamps.emplace_back(std::max(render::length(d) - l.light, 0.0f), i);
+        m.nearest_course_lamps.emplace_back(std::max(render::length(d) - l.light, 0.0f), i);
     }
     const size_t room = size_t(render::DrawOptions::kMaxBeams) - std::min(o.beams.size(), size_t(render::DrawOptions::kMaxBeams));
-    std::sort(m.near_lamps.begin(), m.near_lamps.end());
-    const float end = m.near_lamps.size() > room ? std::max(m.near_lamps[room].first, 1e-3f) : 0.0f;
-    for (size_t k = 0; k < std::min(room, m.near_lamps.size()); ++k) {
-        const course::CourseLight& l = m.course_lights.lamps[m.near_lamps[k].second];
+    std::sort(m.nearest_course_lamps.begin(), m.nearest_course_lamps.end());
+    const float end = m.nearest_course_lamps.size() > room ? std::max(m.nearest_course_lamps[room].first, 1e-3f) : 0.0f;
+    for (size_t k = 0; k < std::min(room, m.nearest_course_lamps.size()); ++k) {
+        const course::CourseLight& l = m.course_lights.lamps[m.nearest_course_lamps[k].second];
         render::DrawOptions::Beam b;
         b.pos = {l.pos[0], l.pos[1], l.pos[2]};
         b.fwd = l.faces() ? RVec{l.dir[0], l.dir[1], l.dir[2]} : RVec{0, -1, 0};
         b.strength = level * l.bright * l.flashing(now);
-        if (end > 0) b.strength *= std::clamp((end - m.near_lamps[k].first) / (0.3f * end), 0.0f, 1.0f);
+        if (end > 0) b.strength *= std::clamp((end - m.nearest_course_lamps[k].first) / (0.3f * end), 0.0f, 1.0f);
         if (b.strength <= 0) continue;
         b.range = l.light, b.rgb = l.rgb;
         if (l.faces()) b.cos_outer = std::cos(l.spread * 0.5f * 0.01745329f), b.cos_inner = std::cos(l.spread * 0.25f * 0.01745329f);
@@ -3297,7 +3297,7 @@ void RaceWorld::draw_view(Ui& ui, render::View3D& view3d, const SDL_FRect& rect,
     if (const float level = m.course_glows.active() ? course_light_level() : 0.0f; level > 0) {
         // The course's own lamps' glows, the nearest first (the glows drawn are so many at most), each a little towards the eye
         // (out of the lamp's own model).
-        m.near_lamps.clear();
+        m.nearest_course_lamps.clear();
         const double now = weather_seconds();
         for (size_t i = 0; i < m.course_lamps.size(); ++i) {
             const course::CourseLight& l = m.course_lights.lamps[i];
@@ -3310,11 +3310,11 @@ void RaceWorld::draw_view(Ui& ui, render::View3D& view3d, const SDL_FRect& rect,
             const float front = l.faces() ? -(l.dir[0] * r.view_axis.x + l.dir[1] * r.view_axis.y + l.dir[2] * r.view_axis.z) : 1.0f;
             const float seen = lit * std::clamp(0.35f + 0.65f * (front + 0.3f) / 0.6f, 0.35f, 1.0f);
             for (size_t c = 0; c < 3; ++c) r.rgb[c] = l.rgb[c] * seen;
-            m.near_lamps.emplace_back(far_off, i);
+            m.nearest_course_lamps.emplace_back(far_off, i);
         }
-        std::sort(m.near_lamps.begin(), m.near_lamps.end());
+        std::sort(m.nearest_course_lamps.begin(), m.nearest_course_lamps.end());
         m.glow_cars.clear();
-        for (const auto& [far_off, i] : m.near_lamps) {
+        for (const auto& [far_off, i] : m.nearest_course_lamps) {
             gt3r::race::CarLampGlows::Car g;
             g.lamps = &m.course_lamps[i], g.slot = int(i);
             m.glow_cars.push_back(g);
