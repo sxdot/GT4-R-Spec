@@ -6601,8 +6601,17 @@ public:
         if (!playing()) return {};
         return {.ghost = race_->ghost_to_switch(), .line = race_->line_to_switch(), .ghost_off = race_->ghost_off(), .line_off = race_->line_off()};
     }
+    // Tombol KEDIP, di tengah atas layar saat mengemudi.
+    SDL_FRect flash_button() const { return SDL_FRect{flash_ui_w_ / 2 - 34, 44, 68, 26}; }
+    bool on_flash_button(float x, float y) const {
+        if (flash_ui_w_ <= 0 || !playing()) return false;
+        const SDL_FRect b = flash_button();
+        return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+    }
     // The pit stop menu's items, tapped before any on-screen control over them.
-    bool takes_touch(float x, float y) const override { return pit_open_ && pit_ && !race_->replaying() && RaceHud::movie_button_at(*pit_, x, y); }
+    bool takes_touch(float x, float y) const override {
+        return on_flash_button(x, y) || (pit_open_ && pit_ && !race_->replaying() && RaceHud::movie_button_at(*pit_, x, y));
+    }
     bool touch_top_row() const override { return race_ != nullptr; } // (its display's top corners under the menu layout's buttons)
     // A replay, a demonstration or a Prologue lesson's guide film watched: not a pause, a quick menu, the results or a replay
     // held still, which are used.
@@ -7139,6 +7148,12 @@ public:
             if (race_) editor_->event(e, editor_scene());
             return;
         }
+        const bool finger = e.type == SDL_EVENT_FINGER_DOWN && e.tfinger.touchID != SDL_MOUSE_TOUCHID;
+        const bool click = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.which != SDL_TOUCH_MOUSEID;
+        if ((finger && on_flash_button(e.tfinger.x, e.tfinger.y)) || (click && on_flash_button(e.button.x, e.button.y))) {
+            race_->world().flash_lamps = !race_->world().flash_lamps;
+            return;
+        }
         if (e.type == SDL_EVENT_DID_ENTER_FOREGROUND) {
             bg_episode_.foreground();
             return;
@@ -7421,6 +7436,12 @@ public:
         if (pit_open_ && pit_ && hud_ && !results_shown() && !race_->replaying()) hud_->draw_movie(*pit_movie_, *pit_);
         if (!hidden && !paused_ && song_shown_ > 0) draw_song(app, ui, false);
         if (!paused_ && !export_setup_) draw_scrub(ui);
+        flash_ui_w_ = float(ui.width());
+        if (playing()) {
+            const SDL_FRect b = flash_button();
+            ui.fill_round(b.x, b.y, b.w, b.h, 6, race_->world().flash_lamps ? Color{230, 180, 30, 230} : Color{12, 14, 20, 170});
+            ui.text_center(b.y + 9, "KEDIP", colors::kText);
+        }
         if (!editor_ && !benchmark_ && !replay_paused_ && !scrubber_.picture_held()) {
             // Online the simulation waits for the other players. The frame clock runs from entry even while waiting.
             const float cover = online_ ? race::start_cover(float(clock_)) : std::max({race_->picture_cover(), replay_exit_.replay_cover(), points_exit_.points_cover()});
@@ -10862,6 +10883,7 @@ private:
     std::unique_ptr<race::StrobePlayer> pit_; // the PIT STOP menu
     PitChoice pit_choice_;
     bool pit_open_ = false, pit_touched_ = false;
+    float flash_ui_w_ = 0;
     std::unique_ptr<race::StrobePlayer> monitor_; // B-spec's Race Monitor, while it is up
     int monitor_speed_ = 1;                       // its view speed (the monitor's +0x74): the race's steps a frame while it is up
     bool monitor_map_ = true;                     // the course map shown (the monitor's +0x70: MAP_PANEL), else the rows' L / P / Best

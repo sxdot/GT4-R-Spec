@@ -182,6 +182,7 @@ public:
     // A mod course's weather (the shared engine's race/weather.h; [weather] of its INI): its clock in seconds since the run
     // began (Animations::weather_steps: kept by a replay, its keyframes and a photo's moment), the lightning's flash now.
     double weather_seconds() const;
+    bool flash_lamps = false; // tombol KEDIP: lampu depan mobil pemain berkedip
     float weather_flash() const;
     // The race's sound held or going again, and with it a mod course's rain (present() starts it again).
     void pause_sound(bool paused);
