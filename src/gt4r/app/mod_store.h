@@ -41,8 +41,9 @@ public:
     // is this player's own, so its folder must be one of the store's too, and not a car changed or made by hand under a name the
     // store has. Asked each frame: the site's list is fetched as it is first needed, once for each `lobby` (a number of its own).
     std::string online_problem(App& app, const std::string& label, bool ours, u32 lobby);
-    // Another number whenever online_problem may answer otherwise.
-    int online_key() const { return online_.key; }
+    // Another number whenever online_problem may answer otherwise. It goes on with what online_problem began: a page that asks each car
+    // again only for another number would else never have the list that was fetched meanwhile.
+    int online_key(App& app, u32 lobby);
     // The site's list is here and the folders installed by hand are compared with it: a car refused now is not one of the store's.
     bool online_known(App& app) const;
 

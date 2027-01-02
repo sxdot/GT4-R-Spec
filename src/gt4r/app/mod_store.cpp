@@ -154,6 +154,11 @@ std::string ModStore::online_problem(App& app, const std::string& label, bool ou
     return online_.known ? "a mod car that is not the mod store's" : "a mod car: being compared with the mod store's";
 }
 
+int ModStore::online_key(App& app, u32 lobby) {
+    if (online_.opened) look_online(app, lobby); // (not before a mod car was asked about)
+    return online_.key;
+}
+
 const store::Installed* ModStore::installed(App& app, const std::string& slug) {
     for (const store::Installed& i : installed(app))
         if (i.record && i.record->slug == slug) return &i;

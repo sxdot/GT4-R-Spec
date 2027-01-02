@@ -1576,8 +1576,8 @@ private:
         options.now = {cpu_choices_[size_t(i)].label, cpu_choices_[size_t(i)].paint};
         const auto allowed = [](const CarCatalog::Car& c) { return net::lobby().patch_problem(c.label).empty(); };
         options.allowed = allowed;
-        options.refresh = [allowed, seen = discs_key()](CarPickerOptions& o) mutable {
-            if (std::string now = discs_key(); now == seen) return false;
+        options.refresh = [a = &app_, allowed, seen = discs_key(app_)](CarPickerOptions& o) mutable {
+            if (std::string now = discs_key(*a); now == seen) return false;
             else seen = std::move(now);
             o.allowed = allowed; // (asked again: a player came or left)
             return true;
@@ -2442,16 +2442,16 @@ private:
     static constexpr const char* kEligibleOnly = "Only showing cars eligible in this lobby";
     // The players' discs, whose patches decide some cars (net::Lobby::patch_problem).
     // And the mod store's cars, the only mod cars that race online.
-    static std::string discs_key() {
+    static std::string discs_key(App& app) {
         net::Lobby& l = net::lobby();
-        std::string k = std::to_string(mod_store().online_key()) + ':' + char('0' + int(l.our_disc));
+        std::string k = std::to_string(mod_store().online_key(app, l.sessions())) + ':' + char('0' + int(l.our_disc));
         for (int i = 0; i < l.count(); ++i) k += char('0' + int(l.member(i).disc)), k += !l.member(i).specs.empty() && l.member(i).specs == l.host_member().specs ? 'h' : '-';
         return k;
     }
     // Everything the cars allowed go by: another key, other cars.
     std::string rules_key() const {
         const net::LobbyLimits& r = net::lobby().host_member().limits;
-        std::string k = discs_key() + ':' + std::to_string(r.max_power) + ':' + std::to_string(r.tires) + (r.garage_cars ? 'g' : '-') + (r.any_car ? 'a' : 'f');
+        std::string k = discs_key(app_) + ':' + std::to_string(r.max_power) + ':' + std::to_string(r.tires) + (r.garage_cars ? 'g' : '-') + (r.any_car ? 'a' : 'f');
         for (const int v : {int(r.min_weight), int(r.max_weight), int(r.drives), int(r.max_downforce[0]), int(r.max_downforce[1])}) k += ':' + std::to_string(v);
         if (!r.any_car)
             for (const std::string& label : merged_favorites(app_.config(), rt_.game().favorite_cars)) k += ',' + label;
