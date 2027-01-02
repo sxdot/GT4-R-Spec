@@ -143,7 +143,10 @@ Ini changed_fields(Ini placement, const EventEdit& edit, const db::EventDefiniti
         }
         if (!value && (k == "start" || k == "tire_wear" || k == "catch_up" || k == "tires" || k == "smart_drivers")) placement.remove(target, k);
         else if (!value && k == "section" && edit.original.empty()) placement.set(target, k, "false");
-        else if (!value && (k == "section" || k == "section_start" || k == "section_finish" || k == "laps")) placement.remove(target, k);
+        else if (!value && (k == "time_of_day" || k == "time_speed")) {
+            if (edit.original.empty()) placement.set(target, k, k == "time_speed" ? "0" : "track"); // (over the event's own file)
+            else placement.remove(target, k);
+        } else if (!value && (k == "section" || k == "section_start" || k == "section_finish" || k == "laps")) placement.remove(target, k);
         else if (!value && k == "time_limit") {
             placement.remove(target, k);
             placement.set(target, "laps", after.get(sec, "laps").value_or("1"));

@@ -85,6 +85,7 @@ struct ModRaceRules {
     gt3r::rules::Options behavior;
     std::string smart_drivers; // the event's (EventDefinition::smart_drivers)
     float run_start = -1, run_finish = -1; // a point-to-point race's (the file's section), shares of the course (-1: laps)
+    int day_time = 0, day_speed = 0; // the race's time of day (the file's time_of_day, time_speed: race::TimeOfDay's indices; 0 the course's own)
 };
 
 class ModEvents {

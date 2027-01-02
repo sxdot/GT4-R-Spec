@@ -22,6 +22,7 @@
 #include "gt4r/app/car_picker.h"
 #include "gt4r/app/car_icon.h"
 #include "gt4r/app/course_picker.h"
+#include "gt4r/app/day_choice.h"
 #include "gt4r/app/lobby_side.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/rspec_face.h"
@@ -703,6 +704,7 @@ private:
             choice("Tire wear", kTireWearChoices, race.tire_wear_scale, tire_wear_label, tire_wear_scale_of, true);
             choice("Fuel usage", kFuelUsageChoices, race.fuel_usage_scale, fuel_usage_label, fuel_usage_scale_of, false);
         }
+        day_rows(app_, r, race.course, {race.day_time, race.day_speed}, [&race, this](DayChoice d) { race.day_time = d.time, race.day_speed = d.speed, dirty_ = true; });
         if (const int opponents = racing_you(race); opponents > 0) {
             r.choice("Grid order", {"Game default", "As listed"}, race.grid == 1 ? 1 : 0, [&race, this](size_t i) { race.grid = int(i), dirty_ = true; });
             std::vector<std::string> places{"Last", "1st (pole)"};

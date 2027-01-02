@@ -218,6 +218,9 @@ public:
     // has another make of them has taken those.
     std::string patch_problem(const std::string& label, const std::string& donor = {}) const;
     std::function<std::optional<CarBases>(const std::string& label)> car_bases;
+    // Why a mod car may not race because it is not one of the mod store's ("" : it may, or it is the disc's): by whoever has the
+    // store's list (app/mod_store.h). With a `donor` the car is one of a record; without, one of this machine's own. patch_problem asks it first.
+    std::function<std::string(const std::string& label, const std::string& donor)> store_problem;
     // By whoever has the disc: `prepare` sets these functions for the disc as it is now (asked first when a lobby begins);
     // `own_specs` gives the host's rows of those cars to send (none: not sent); `use_specs` has this machine build them by the
     // rows that came and returns "", or says why not; `drop_specs` has it build them by its own disc again, the lobby left.

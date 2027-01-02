@@ -3,6 +3,7 @@
 // fetched from the mod server, or from its owner when the server has not got it, checked (net/mod_car_package.h) and installed as a mod of its own, mods/dl-<hash>/; the database is
 // read again with it and the car checked as any other.
 
+#include "gt4r/app/mod_store.h"
 #include "gt4r/app/online.h"
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/net/wheel_package.h"
@@ -83,8 +84,16 @@ void online_mod_cars(App& app, net::Lobby& l) {
             const db::ModCarDef* def = sdb ? sdb->mod_cars().def(label) : nullptr;
             return def ? std::optional(net::car_bases(*def)) : std::nullopt;
         };
+    if (!l.store_problem)
+        l.store_problem = [a, &l](const std::string& label, const std::string& donor) -> std::string {
+            db::SpecDb* sdb = a->db();
+            const bool here = sdb && sdb->mod_cars().def(label);
+            if (!here && donor.empty()) return {}; // (the disc's)
+            return mod_store().online_problem(*a, label, donor.empty(), l.sessions());
+        };
     if (!l.wants_package)
-        l.wants_package = [a](const net::CarChoice& c) {
+        l.wants_package = [a, &l](const net::CarChoice& c) {
+            if (l.store_problem && !l.store_problem(c.label, c.donor).empty()) return false; // (it will not race)
             db::SpecDb* sdb = a->db();
             const db::Labels* cars = sdb ? sdb->labels("GENERIC_CAR") : nullptr;
             return cars && !cars->id(c.label) && cars->id(c.donor) && !sdb->mod_cars().def(c.donor);

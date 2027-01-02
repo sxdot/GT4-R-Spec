@@ -32,6 +32,7 @@
 #include "gt4r/app/app.h"
 #include "gt4r/app/car_picker.h"
 #include "gt4r/app/course_picker.h"
+#include "gt4r/app/day_choice.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/rspec_face.h"
 #include "gt4r/app/race_common.h"
@@ -110,21 +111,6 @@ int config_int(App& app, const char* key) {
 constexpr const char* kCustomSection = "quickrace_custom";
 constexpr const char* kSavedSection = "quickrace_race";
 constexpr int kMaxLaps = 99;
-
-// The time of day a race is drawn at (race/time_of_day.h): its start, by a named time or an hour, and its clock's speed.
-struct DayChoice {
-    int time = 0, speed = 0; // TimeOfDay::time_name's and speed_name's indices
-    static DayChoice parse(const std::string& time, const std::string& speed) {
-        DayChoice d;
-        d.time = race::TimeOfDay::time_index(time);
-        if (!speed.empty()) d.speed = race::TimeOfDay::speed_index(std::atoi(speed.c_str()));
-        return d;
-    }
-    std::string time_text() const { return race::TimeOfDay::time_key(time); }
-    std::string speed_text() const { return std::to_string(race::TimeOfDay::speed_value(speed)); }
-    // Into the race's options (they go with it into its replays): nothing for the course's own.
-    template <class Options> void put(Options& options) const { race::TimeOfDay::put(options, time, speed); }
-};
 
 // The smarter drivers for the computer's cars (sim/ai/pace_ai.h): 0 off (the game's own drivers), else their level + 1.
 struct SmartChoice {
@@ -716,7 +702,11 @@ private:
             const auto fu = scale_choices(kFuelUsageChoices, fuel_usage_, fuel_usage_label);
             r.choice("Fuel usage", fu.labels, fu.index, [this](size_t i) { fuel_usage_ = kFuelUsageChoices[i], keep(); });
         }
-        if (e.kind == Kind::Event || e.kind == Kind::Arcade) day_rows(r, e.course, day_, [this](DayChoice d) { day_ = d, keep(); });
+        // (an event someone made can have a time of its own)
+        const db::ModRaceRules* rules = app_.db() && !e.race.empty() ? app_.db()->mod_events().rules(e.race) : nullptr;
+        if (rules && (rules->day_time || rules->day_speed) && day_course(app_, e.course))
+            r.info("Time of day", std::string(race::TimeOfDay::time_name(rules->day_time)) + (rules->day_speed ? ", " + race::TimeOfDay::speed_name(rules->day_speed) : "") + " (the event's)");
+        else if (e.kind == Kind::Event || e.kind == Kind::Arcade) day_rows(app_, r, e.course, day_, [this](DayChoice d) { day_ = d, keep(); });
         if (smart_applies(e)) smart_row(r, smart_, [this](SmartChoice s) { smart_ = s, keep(); });
         r.action("Start", "", "start the race", [this] { begin_event(); });
     }
@@ -730,31 +720,6 @@ private:
         for (int i = 0; i <= sim::ai::kPaceLevels; ++i) names.push_back(SmartChoice::name(i));
         r.choice("Smarter drivers", names, size_t(now.choice), [set](size_t i) { set({int(i)}); });
     }
-    // The time of day's rows; a course made for the evening or the night keeps its own.
-    void day_rows(PageRows& r, const std::string& course, DayChoice now, std::function<void(DayChoice)> set) {
-        using race::TimeOfDay;
-        if (!day_course(course)) {
-            r.info("Time of day", "The course's own");
-            return;
-        }
-        std::vector<std::string> times, speeds;
-        for (int i = 0; i < TimeOfDay::kTimes; ++i) times.push_back(TimeOfDay::time_name(i));
-        for (int i = 0; i < TimeOfDay::kSpeeds; ++i) speeds.push_back(TimeOfDay::speed_name(i));
-        r.choice("Time of day", times, size_t(now.time), [now, set](size_t i) { set({int(i), now.speed}); });
-        r.choice("Time speed", speeds, size_t(now.speed), [now, set](size_t i) { set({now.time, int(i)}); });
-    }
-    bool day_course(const std::string& course) {
-        if (prologue_ || course.empty()) return false;
-        const auto known = day_courses_.find(course);
-        if (known != day_courses_.end()) return known->second;
-        bool can = false;
-        try {
-            if (const std::optional<Bytes> file = app_.vfs()->read("crs/" + course)) can = race::TimeOfDay::course_can(course, *file);
-        } catch (const std::exception&) {
-        }
-        return day_courses_[course] = can;
-    }
-
     void open_car_picker() {
         CarPickerOptions o;
         o.title = "Your car";
@@ -909,7 +874,7 @@ private:
             for (int n = 1; n <= kMaxLaps; ++n) laps.push_back(std::to_string(n));
             r.choice("Laps", laps, size_t(std::clamp(custom_.laps, 1, kMaxLaps) - 1), [this](size_t i) { custom_.laps = int(i) + 1, keep_custom(); });
         }
-        day_rows(r, custom_.course, custom_.day, [this](DayChoice d) { custom_.day = d, keep_custom(); });
+        day_rows(app_, r, custom_.course, custom_.day, [this](DayChoice d) { custom_.day = d, keep_custom(); });
         if (!run && !open_road(app_, custom_.course) && can_choose_start(custom_.course))
             r.choice("Start type", {"Default", "Standing", "Rolling"}, size_t(custom_.start),
                      [this](size_t i) { custom_.start = race::StartChoice(i), keep_custom(); });
@@ -1410,7 +1375,6 @@ private:
     FuelUsageSetting fuel_usage_ = FuelUsageSetting::Default; // Event and Arcade setup ([quickrace] fuel_usage)
     int level_ = 0, laps_ = 0;
     DayChoice day_;
-    std::map<std::string, bool> day_courses_; // whether each course can take another time of day (day_course)
     SmartChoice smart_;
     std::map<std::string, bool> has_races_;
     std::unique_ptr<menu::Runtime> probe_;      // menus for the natives' answers on the setup page

@@ -18,6 +18,7 @@
 
 #include "app/landscape.h"
 #include "app/online_lobby.h"
+#include "gt4r/app/mod_store.h"
 #include "app/text_keyboard.h"
 #include "base/config.h"
 #include "base/log.h"
@@ -139,6 +140,7 @@ public:
         }
         if (playlist_) playlist_to(*playlist_, rt_.game().bgm_playlist); // (the last race's songs: the next one goes on from them)
         search_.poll();
+        drop_cars_not_of_the_store();
         if (face_wanted(app)) return face_update(app, dt);
         if (name_typing_) {
             edit_lobby_name(app);
@@ -2439,9 +2441,10 @@ private:
 
     static constexpr const char* kEligibleOnly = "Only showing cars eligible in this lobby";
     // The players' discs, whose patches decide some cars (net::Lobby::patch_problem).
+    // And the mod store's cars, the only mod cars that race online.
     static std::string discs_key() {
         net::Lobby& l = net::lobby();
-        std::string k(1, char('0' + int(l.our_disc)));
+        std::string k = std::to_string(mod_store().online_key()) + ':' + char('0' + int(l.our_disc));
         for (int i = 0; i < l.count(); ++i) k += char('0' + int(l.member(i).disc)), k += !l.member(i).specs.empty() && l.member(i).specs == l.host_member().specs ? 'h' : '-';
         return k;
     }
@@ -2563,6 +2566,31 @@ private:
         figures_.clear(), garage_rules_.clear(), tires_key_.clear(), choices_key_.clear();
         if (choice_.garage && garage_at_ >= 0 && size_t(garage_at_) < garage_.size()) choice_.equipment = garage_[size_t(garage_at_)].choice.equipment;
         announce();
+    }
+    // A mod car kept from before that is not one of the mod store's gives its place to a car of the disc.
+    void drop_cars_not_of_the_store() {
+        net::Lobby& l = net::lobby();
+        if (!l.store_problem || !cars_) return;
+        const auto refused = [&](const std::string& label) { return !l.store_problem(label, {}).empty(); };
+        // (asked first: it brings the list)
+        bool any = refused(choice_.label) || (choice_.garage && !disc_label_.empty() && refused(disc_label_));
+        for (int i = 0; i < cpu_count_ && size_t(i) < cpu_choices_.size(); ++i) any = refused(cpu_choices_[size_t(i)].label) || any;
+        if (!any || !mod_store().online_known(app_)) return;
+        const auto& all = cars_->cars();
+        const auto disc = std::find_if(all.begin(), all.end(), [&](const CarCatalog::Car& c) { return l.patch_problem(c.label).empty(); });
+        if (disc == all.end()) return;
+        if (!disc_label_.empty() && refused(disc_label_)) disc_label_ = disc->label, disc_paint_ = 0, disc_tire_ = -1;
+        if (refused(choice_.label)) {
+            LOG_INFO("Online: %s is not a car of the mod store: %s in its place", choice_.label.c_str(), disc->label.c_str());
+            if (choice_.garage) take_garage(kDiscCar);
+            if (refused(choice_.label)) choice_.label = disc->label, choice_.paint = 0, choice_.tire = -1;
+            onto_allowed_tires();
+            announce();
+        }
+        bool cpu = false;
+        for (net::CarChoice& c : cpu_choices_)
+            if (refused(c.label)) c = net::CarChoice{}, c.label = disc->label, cpu = true;
+        if (cpu) settings_changed();
     }
     // A garage car (its place in garage_), or the disc car last chosen.
     void take_garage(int at) {

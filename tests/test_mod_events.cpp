@@ -9,6 +9,7 @@
 #include "formats/png_writer.h"
 #include "base/game_random.h"
 #include "game/data/mod_events.h"
+#include "gt4r/race/time_of_day.h"
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/formats/db/mod_events.h"
 #include "vfs/mod_archive.h"
@@ -1053,6 +1054,29 @@ TEST(mod_event_smart_drivers_roundtrip) {
     std::vector<std::string> warnings;
     const auto bad = db::parse_event("[event]\nsmart_drivers = genius\ntitle = Smart\n[race1]\ncourse = tsukuba\nlaps = 1\n", "smart", &error, &warnings);
     CHECK(bad && bad->smart_drivers.empty() && warnings.size() == 1);
+}
+
+TEST(mod_event_time_of_day_roundtrip) {
+    std::string error;
+    std::vector<std::string> warnings;
+    auto d = db::parse_event("[event]\ntitle = Dusk\n[race1]\ncourse = tsukuba\nlaps = 1\n[race2]\ncourse = tsukuba\nlaps = 1\ntime_of_day = Night\ntime_speed = 60\n", "dusk", &error, &warnings);
+    CHECK(d && warnings.empty() && d->races.size() == 2);
+    if (!d || d->races.size() != 2) return;
+    using race::TimeOfDay;
+    CHECK(!d->races[0].day_time && !d->races[0].day_speed);
+    CHECK(d->races[1].day_time == TimeOfDay::time_index("night") && TimeOfDay::speed_value(d->races[1].day_speed) == 60);
+    // Each race keeps its own, and one without says nothing of it.
+    for (int t = 0; t < TimeOfDay::kTimes; ++t)
+        for (int s = 0; s < TimeOfDay::kSpeeds; ++s) {
+            d->races[0].day_time = t, d->races[0].day_speed = s;
+            const auto again = db::parse_event(db::format_event(*d), "dusk", &error, &warnings);
+            CHECK(again && warnings.empty() && again->races[0].day_time == t && again->races[0].day_speed == s);
+            CHECK(again && again->races[1].day_time == d->races[1].day_time && again->races[1].day_speed == d->races[1].day_speed);
+        }
+    d->races[0].day_time = d->races[0].day_speed = d->races[1].day_time = d->races[1].day_speed = 0;
+    CHECK(db::format_event(*d).find("time_of_day") == std::string::npos && db::format_event(*d).find("time_speed") == std::string::npos);
+    const auto bad = db::parse_event("[event]\ntitle = Dusk\n[race1]\ncourse = tsukuba\nlaps = 1\ntime_of_day = brunch\ntime_speed = fast\n", "dusk", &error, &warnings);
+    CHECK(bad && !bad->races[0].day_time && !bad->races[0].day_speed && warnings.size() == 2);
 }
 
 TEST(mod_event_fuel_usage_scale_roundtrip) {

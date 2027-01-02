@@ -1035,6 +1035,12 @@ std::array<float, 2> race_run(App& app, const Setup& setup, const std::string& r
     return run;
 }
 
+// An event race's own time of day, put over the one chosen in Quick race. Never online, nor on a saved replay (its record has it).
+void event_day(App& app, const Setup& setup, const std::string& race_code, WorldSetup::Options& options) {
+    if (setup.world_record || setup.online || race_code.empty() || !app.db()) return;
+    if (const db::ModRaceRules* r = app.db()->mod_events().rules(race_code)) race::TimeOfDay::put(options, r->day_time, r->day_speed);
+}
+
 // A local standing start longer than the course's safe grid capacity drops rear opponents before the world is built
 // (sim/start_grid.h); the player always keeps a place.
 void trim_standing_grid(App& app, Setup& setup, WorldSetup& ws, std::vector<int>& entrants) {
@@ -10618,6 +10624,7 @@ private:
                 run.fuel_usage = run_fuel_usage_;
                 run.run_start = points[0], run.run_finish = points[1];
                 run.laps = laps_to_run();
+                event_day(app, setup_, race_code, run.options);
                 race_ = std::make_unique<Race>(app, run, cars_, race_code, std::move(kept));
             }
             { // a recent event: the kind of run (the Discord status's words), its course and the player's car

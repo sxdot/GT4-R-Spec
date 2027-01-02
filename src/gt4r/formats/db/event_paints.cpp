@@ -2,10 +2,12 @@
 
 #include "base/config.h"
 #include "game/data/mod_events.h"
+#include "gt4r/race/time_of_day.h"
 #include "gt4r/sim/ai/pace_practice.h"
 #include "race/custom_paints.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <set>
 
 namespace gt4r::db {
@@ -84,6 +86,22 @@ std::optional<EventDefinition> parse_event(std::string_view text, const std::str
     if (const std::string smart = gt3r::to_lower(gt3r::trim(ini.get("event", "smart_drivers").value_or(""))); smart == "off" || sim::ai::SmartOption::named(smart) >= 0)
         d.smart_drivers = smart;
     else if (!smart.empty() && warnings) warnings->push_back("[event] smart_drivers: off, easy, normal, hard or professional, not '" + smart + "'");
+    // Each race's time of day: a named start and the clock's speed.
+    for (size_t i = 0; i < d.races.size(); ++i) {
+        using race::TimeOfDay;
+        const std::string sec = "race" + std::to_string(i + 1);
+        const std::string time = gt3r::to_lower(gt3r::trim(ini.get(sec, "time_of_day").value_or("")));
+        d.races[i].day_time = TimeOfDay::time_index(time);
+        if (!time.empty() && !d.races[i].day_time && time != TimeOfDay::time_key(0) && warnings) {
+            std::string names;
+            for (int k = 0; k < TimeOfDay::kTimes; ++k) names += (k ? ", " : "") + std::string(TimeOfDay::time_key(k));
+            warnings->push_back("[" + sec + "] time_of_day: one of " + names + ", not '" + time + "'");
+        }
+        const std::string speed(gt3r::trim(ini.get(sec, "time_speed").value_or("")));
+        if (speed.empty()) continue;
+        if (speed.find_first_not_of("0123456789") == std::string::npos) d.races[i].day_speed = TimeOfDay::speed_index(std::atoi(speed.c_str()));
+        else if (warnings) warnings->push_back("[" + sec + "] time_speed: 0, 10, 30, 60, 120, 240 or 480, not '" + speed + "'");
+    }
     std::string bad;
     std::set<std::string> seen;
     each_lineup(d, [&](const std::string& section, auto& entries) {
@@ -129,6 +147,13 @@ std::string format_event(const EventDefinition& def) {
     if (!d.smart_drivers.empty()) {
         const std::string head = "[event]\n";
         if (const size_t at = text.find(head); at != std::string::npos) text.insert(at + head.size(), "smart_drivers = " + d.smart_drivers + "\n");
+    }
+    for (size_t i = 0; i < d.races.size(); ++i) {
+        std::string day;
+        if (d.races[i].day_time) day += "time_of_day = " + std::string(race::TimeOfDay::time_key(d.races[i].day_time)) + "\n";
+        if (d.races[i].day_speed) day += "time_speed = " + std::to_string(race::TimeOfDay::speed_value(d.races[i].day_speed)) + "\n";
+        const std::string head = "[race" + std::to_string(i + 1) + "]\n";
+        if (const size_t at = day.empty() ? std::string::npos : text.find(head); at != std::string::npos) text.insert(at + head.size(), day);
     }
     if (!refs.sections().empty()) text += "\n" + refs.serialize();
     return text;

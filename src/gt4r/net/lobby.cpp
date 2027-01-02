@@ -959,6 +959,8 @@ std::string Lobby::disc_car_problem(const std::string& label) const {
 }
 
 std::string Lobby::patch_problem(const std::string& label, const std::string& donor) const {
+    if (store_problem)
+        if (std::string why = store_problem(label, donor); !why.empty()) return why;
     if (std::string why = disc_car_problem(label); !why.empty()) return why;
     const std::optional<CarBases> bases = car_bases ? car_bases(label) : std::nullopt;
     if (bases && bases->foreign) return "a mod made from a car Spec II does not have";

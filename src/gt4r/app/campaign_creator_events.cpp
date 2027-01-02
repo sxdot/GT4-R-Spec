@@ -1,5 +1,6 @@
 #include "gt4r/app/campaign_creator.h"
 #include "gt4r/app/screen_campaign_creator.h"
+#include "gt4r/app/day_choice.h"
 
 #include "game/data/mod_events.h"
 #include "gt4r/formats/db/mod_events.h"
@@ -379,6 +380,15 @@ void Creator::event_pages(Panel& p) {
                 doc.remove(section, timed ? "laps" : "time_limit");
                 write(file, doc);
             });
+        });
+        day_rows(app_, r, round.course, {round.day_time, round.day_speed}, [this, file, section, disc = base != nullptr](DayChoice d) {
+            auto doc = draft_->open(file);
+            // (a disc race has none of its own; the event's own file may, which "track" and "0" put aside)
+            if (d.time || !disc) doc.set(section, "time_of_day", d.time_text());
+            else doc.remove(section, "time_of_day");
+            if (d.speed || !disc) doc.set(section, "time_speed", d.speed_text());
+            else doc.remove(section, "time_speed");
+            write(file, doc);
         });
         if (const auto* applied = e->defaults.find(sec); applied && !applied->entries.empty()) {
             std::vector<std::string> parts;

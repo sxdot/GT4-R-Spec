@@ -1143,6 +1143,10 @@ disc's opponents (`gt4sample_megane_20_ide_00`) is that opponent with its parts;
 (Arcade's Easy, Normal or Hard pace; `professional` is Hard), `start` (`standing` or `rolling`), `tire_wear`, `catch_up`,
 `grid` (`listed`: the opponents in their list's order) and `place` (`1`: you on pole).
 
+**Time of day**: `time_of_day` (`track`: the course's own, `dawn`, `morning`, `midday`, `evening`, `sunset`, `dusk`,
+`twilight`, `night`) and `time_speed`, how many seconds of the day go by in each second of the race (0, 10, 30, 60, 120, 240
+or 480). Each race has its own. Courses made for the evening or the night keep their own light.
+
 **From point to point**: `section = true` with `section_start` and `section_finish`, fractions of the lap from the start line
 (0 to 1), makes a race one run between two places of any course instead of laps (`laps` and `time_limit` are then not used).
 A finish below the start runs over the start line. The grid is set behind the start. For the other direction use the
@@ -1275,6 +1279,9 @@ they are not sent or checked. In the settings file the choice is `race_display =
 
 ## Mods online
 
+- **Only the mod store's mod cars race online.** The car picker, the garage and the CPU cars leave out every other one, and a
+  lobby does not start with one. The car goes by its label, which the store reads from the uploaded mod; a copy of a store mod
+  that you have changed does not count as the store's. To try a car online, upload it first.
 - **Mod cars travel.** In an online lobby, a player who lacks another player's mod car, but has its donor, receives the
   car's file, its pictures and its `[sounds]`. They are checked and installed as a mod of their own, `mods/dl-<number>/`. Anything the car
   file sets, such as `[model] exhaust` or `driver = no`, comes with it.

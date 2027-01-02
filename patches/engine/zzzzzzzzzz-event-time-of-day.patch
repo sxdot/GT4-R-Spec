@@ -1,0 +1,12 @@
+--- a/src/game/data/mod_event_def.h
++++ b/src/game/data/mod_event_def.h
+@@ -70,6 +70,9 @@
+     int grid = 0;
+     // The player's place on the grid: 1 pole; 0 behind the opponents (GT3's).
+     int place = 0;
++    // GT4 R-Spec's time of day (`time_of_day`, `time_speed`: race::TimeOfDay's indices, 0 the course's own), which it reads and
++    // writes itself (gt4r/formats/db/event_paints.cpp).
++    int day_time = 0, day_speed = 0;
+     rules::Options rules; // optional race-only behavior, captured when the event is loaded
+ };
+ 

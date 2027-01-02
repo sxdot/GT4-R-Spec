@@ -645,6 +645,31 @@ TEST(net_lobby_mod_car_bases) {
     }
 }
 
+// Only the mod store's mod cars race: each machine refuses another, its own, the other's and the CPU's.
+TEST(net_lobby_mod_cars_of_the_store) {
+    for (const bool listed : {true, false}) {
+        Pair p;
+        CHECK(p.ok);
+        if (!p.ok) return;
+        for (Machine* x : {&p.a, &p.b})
+            x->lobby.store_problem = [listed](const std::string& label, const std::string& donor) -> std::string {
+                if (label != "a_mod" && donor.empty()) return {};
+                return listed ? "" : "a mod car that is not in the mod store";
+            };
+        net::CarChoice mod = some_choice("a_mod");
+        mod.package = std::string(64, 'a'), mod.package_size = 1, mod.donor = "nsx_r_02";
+        p.a.lobby.change([&](net::Member& x) { x.choice = mod, x.sequence = 8; });
+        p.b.lobby.change([&](net::Member& x) { x.choice = some_choice(), x.sequence = 8; });
+        CHECK(pump({&p.a, &p.b}, [&] { return p.a.lobby.member(1).choice && p.b.lobby.member(0).choice; }));
+        for (Machine* x : {&p.a, &p.b}) {
+            CHECK(x->lobby.car_problem(0).empty() == listed && x->lobby.car_problem(1).empty());
+            CHECK(x->lobby.patch_problem("a_mod").empty() == listed && x->lobby.patch_problem("nsx_r_02").empty());
+        }
+        p.a.lobby.set_cpu_cars({some_choice(), mod});
+        CHECK(p.a.lobby.cpu_problem().empty() == listed);
+    }
+}
+
 TEST(net_lobby_host_leaves) {
     Pair p;
     CHECK(p.ok);

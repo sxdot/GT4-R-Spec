@@ -1,6 +1,8 @@
 #include "gt4r/app/mod_store.h"
 
 #include "gt4r/app/app.h"
+#include "gt4r/formats/db/mod_cars.h"
+#include "gt4r/formats/db/specdb.h"
 #include "gt4r/save/host_files.h"
 
 #include "base/config.h"
@@ -103,6 +105,53 @@ const std::vector<store::Installed>& ModStore::installed(App& app) {
         folders.push_back(std::move(f));
     }
     return installed_ = store::installed_mods(folders);
+}
+
+bool ModStore::online_known(App& app) const {
+    return store_ && store_->list() == store::Store::List::Ready && !matching_ && matched_vfs_ == app.vfs() && matched_generation_ == app.mods_generation() &&
+           matched_list_ == store_->list_serial();
+}
+
+void ModStore::look_online(App& app, u32 lobby) {
+    store::Store& s = store(app);
+    using List = store::Store::List;
+    if (!s.loading()) {
+        const u64 now = SDL_GetTicks();
+        if (s.list() != List::Ready && !online_.opened) online_.opened = true, s.open_saved(false);
+        else if (!s.fresh() && (!online_.asked || online_.lobby != lobby || s.list() != List::Ready) && now >= online_.next)
+            online_.asked = true, online_.lobby = lobby, online_.next = now + 60'000, s.refresh();
+    }
+    const bool known = online_known(app);
+    if (s.list() != List::Ready) {
+        if (online_.list != -1) online_ = {{}, {}, -1, online_.key + 1, 0, false, online_.opened, online_.asked, online_.lobby, online_.next};
+        return;
+    }
+    if (online_.list == s.list_serial() && online_.generation == app.mods_generation() && online_.known == known) return;
+    online_.list = s.list_serial(), online_.generation = app.mods_generation(), online_.known = known, ++online_.key;
+    online_.site.clear(), online_.ours.clear();
+    for (const store::Mod& m : s.mods())
+        for (const store::ModFolder& f : m.folders) online_.site.insert(f.cars.begin(), f.cars.end());
+    std::set<std::string> folders;
+    for (const store::Installed& i : installed(app))
+        if (i.record && s.find(i.record->slug)) folders.insert(i.folders.begin(), i.folders.end());
+    if (db::SpecDb* sdb = app.db())
+        for (const std::string& name : sdb->mod_cars().labels()) {
+            const db::ModCarDef* d = sdb->mod_cars().def(name);
+            const std::string label = gt3r::to_lower(name);
+            // (one fetched for a race was another player's, who answered for it)
+            if (d && online_.site.count(label) && (folders.count(d->mod) || of_a_race(d->mod))) online_.ours.insert(label);
+        }
+}
+
+std::string ModStore::online_problem(App& app, const std::string& label, bool ours, u32 lobby) {
+    look_online(app, lobby);
+    const store::Store& s = *store_;
+    if (s.list() != store::Store::List::Ready)
+        return s.loading() ? "a mod car: the mod store's list is being looked at" : "a mod car: the mod store cannot be reached";
+    const std::string l = gt3r::to_lower(label);
+    if (!online_.site.count(l)) return "a mod car that is not in the mod store";
+    if (!ours || online_.ours.count(l)) return {};
+    return online_.known ? "a mod car that is not the mod store's" : "a mod car: being compared with the mod store's";
 }
 
 const store::Installed* ModStore::installed(App& app, const std::string& slug) {

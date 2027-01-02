@@ -92,7 +92,8 @@ language, and the options' Language changes it.
    cars' lamps and headlights come on after sunset. It is there in a custom race, Arcade's single race and the events of
    Gran Turismo mode, in online races (the host sets it, below), and in their replays. The courses made for the evening or the night (Special Stage Route 5, Hong Kong,
    Seattle, Motegi and others) keep their own light, and so do the license tests and the missions. The shadows
-   on the ground are part of the course and do not turn with the sun; they darken with it.
+   on the ground are part of the course and do not turn with the sun; they darken with it. The Event creator and the campaign
+   creator have both on each race's page; an event that sets them is raced so, whatever you chose yourself.
    *Smarter drivers* (also on an event's page in the Event creator and the campaign creator, for a whole campaign under its **Events → All races**, and for campaigns that do not say under **Settings → Views & replays**) gives your opponents
    another driver than the game's: Easy, Normal, Hard or Professional (Off is the game's
    own). They learn the course while the race's own page is up; if you start before they are done, a bar shows how

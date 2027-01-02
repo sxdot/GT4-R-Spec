@@ -1180,6 +1180,14 @@ TEST(campaign_editor_keeps_references_and_private_round_ids) {
     CHECK(saved.find("laps = 8") != saved.npos && saved.find("race:am_sunday_0001") != saved.npos);
     CHECK(saved.find("opponents") == saved.npos && saved.find("course") == saved.npos && saved.find("title") == saved.npos && saved.find("prize") == saved.npos);
     CHECK(f.read(m)->events.front().def.races.front().laps == 8);
+    // A race of the disc at another time of day, and back at its course's own.
+    view.races.front().day_time = 8, view.races.front().day_speed = 4;
+    CHECK(edit.save(view, {}, {}, f.why));
+    const auto night = f.read(m)->events.front().def.races;
+    CHECK(night.front().day_time == 8 && night.front().day_speed == 4 && (night.size() < 2 || !night[1].day_time));
+    view.races.front().day_time = view.races.front().day_speed = 0;
+    CHECK(edit.save(view, {}, {}, f.why));
+    CHECK(!f.read(m)->events.front().def.races.front().day_time && host::read_text(m.root + "/" + file).value_or("").find("time_of_day") == std::string::npos);
     CHECK(draft->undo(f.why) && host::read_text(m.root + "/" + file) == original);
     auto make = EventEdit::fresh(draft, "professional", 10);
     const auto event = db::parse_event("[event]\ntitle = Circuit\n[field]\nopponents = civic_sir2_92\n"

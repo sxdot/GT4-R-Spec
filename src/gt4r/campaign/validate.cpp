@@ -94,7 +94,7 @@ void Resolver::schema(const Ini& ini, const std::string& file, bool definition) 
             }
             check({"id", "course", "laps", "time_limit", "opponents", "cars", "skill", "start", "grid", "place",
                    "tire_wear", "tire_wear_scale", "fuel_usage_scale", "catch_up", "section", "section_start",
-                   "section_finish", "prizes"});
+                   "section_finish", "time_of_day", "time_speed", "prizes"});
             if (!definition && ini.get(section, "id")) issue(section, "A placement keeps the source's round IDs");
             if (const auto value = ini.get(section, "section")) flag(*value, section + " section");
             if (const auto value = ini.get(section, "time_limit"); value && *value == "0")

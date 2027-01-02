@@ -32,6 +32,11 @@ The site is never told what is installed: the whole list is taken and compared h
 (`mod-store-list.json`). Opening the page asks again. At the game's start it is asked only when a mod is installed,
 `[store] update_check` is not `off`, and the kept list is over 12 hours old.
 
+Online only the store's mod cars race (`ModStore::online_problem`, asked by `net::Lobby::patch_problem` through
+`store_problem`; `app/online_mod_cars.cpp`). A player's own car must have its label in the site's list and its folder matched
+to a mod of the site (or be one fetched for a race); another player's goes by its label. The list is asked for, whatever
+`update_check` says, once a lobby has a mod car to ask about; until it is here no mod car is offered.
+
 Mods of another game, and entries with an odd slug, size, id or checksum, are left out.
 
 `GT4R_STORE_URL` asks another address (https, or http on 127.0.0.1 for tests).

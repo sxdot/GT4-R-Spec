@@ -8,6 +8,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -36,10 +37,20 @@ public:
     // The home screen's and the Mods page's word: "2 updates", "Downloading 45%", "" nothing to say.
     std::string note(App& app);
 
+    // Online only the mod cars of the store race (net::Lobby::store_problem). Why the mod car `label` may not, "" : it may. `ours`: it
+    // is this player's own, so its folder must be one of the store's too, and not a car changed or made by hand under a name the
+    // store has. Asked each frame: the site's list is fetched as it is first needed, once for each `lobby` (a number of its own).
+    std::string online_problem(App& app, const std::string& label, bool ours, u32 lobby);
+    // Another number whenever online_problem may answer otherwise.
+    int online_key() const { return online_.key; }
+    // The site's list is here and the folders installed by hand are compared with it: a car refused now is not one of the store's.
+    bool online_known(App& app) const;
+
     static bool checks(App& app); // [store] update_check (default on)
     static void set_checks(App& app, bool on);
 
 private:
+    void look_online(App& app, u32 lobby);
     void match(App& app); // the folders installed by hand compared with the site's list, on a thread
 
     std::unique_ptr<store::Store> store_;
@@ -53,6 +64,14 @@ private:
     const void* matched_vfs_ = nullptr;
     int matched_list_ = -1;
     bool matching_ = false;
+    struct Online {
+        std::set<std::string> site, ours; // labels, lower case: the store's cars; those of them installed from it
+        int list = -1, key = 0;
+        u32 generation = 0;
+        bool known = false, opened = false, asked = false;
+        u32 lobby = 0; // the one the site was last asked for
+        u64 next = 0;  // no answer: asked again from then on
+    } online_;
     std::unique_ptr<store::Worker> matcher_; // (last: its thread ends first)
 };
 

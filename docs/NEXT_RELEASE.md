@@ -22,12 +22,14 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 
 ### Online
 - **Time of day online**: the host picks the time of day and how fast it goes by under Race Rules, and everyone races under the same sky, spectators included. Players on an older version can still join, and see the course's own light
+- **Only mod cars from the mod store online**: the car picker, the garage and the CPU cars offer the game's cars and the mod cars that are in the mod store. Other mod cars are not shown and cannot race online, and neither can a store car you have changed yourself. They still work everywhere else. You need to be able to reach gtmods.site the first time
 - **Kick until after the next race**: the host can kick a player from their card, and now also keep them out until the next race is over
 - **The car picker only shows cars the lobby allows**: the host's power limit, tires, favorites and garage rules, and the PSP cars and LM Restoration patches. It follows along while it is open when the host changes a rule or a player comes or goes. The CPU cars' picker lists the cars everyone in the lobby has
 - **New car rules for the host**: minimum and maximum weight, drivetrain (RWD, FWD, AWD, 2WD, or by engine place: FR, FF, MR, RR) and the most front and rear downforce, under Race Rules > Car rules. Garage cars count with their parts and settings. Players on an older version do not see these rules, but the host's game still keeps a car that breaks them from starting
 
 ### Mods
 - **Mod tracks can have their own lights**: lamps that come on for a night race, or at dusk as the clock runs, and go off by day. They light the road, the scenery and the cars. Modders list them in the track's `.ini` or place them in Blender ([MODDING.md](https://github.com/sxdot/GT4-R-Spec/blob/main/docs/MODDING.md#lights-at-night))
+- **Time of day in events and campaigns**: the Event creator and the campaign creator have *Time of day* and *Time speed* for each race. They are saved with the race, and everyone who plays your event gets the same light
 - **Point-to-point races in events and campaigns**: the Event creator and the campaign creator have the same choice for each race
 - **Hillclimbs**: a track mod can be an open road that starts in one place and ends in another, raced in one run (`open = yes`, see MODDING.md, "Open roads")
 - **Mod dealerships in campaigns**: the campaign creator can put every installed mod car at its dealer, or only the dealerships you choose (**Dealers → Mod dealerships**). Body kits are chosen on the dealer's page as in the normal game. Players need the same mods
