@@ -4,6 +4,7 @@
 
 #include "gt4r/app/app_identity.h"
 #include "gt4r/app/launcher.h"
+#include "gt4r/app/mods_folder.h"
 #include "gt4r/net/identity.h"
 #include "gt4r/race/replay_effects.h"
 #include "gt4r/settings/video.h"
@@ -74,6 +75,19 @@ TEST(app_launcher_data_folder) {
     CHECK(gt4r::named_data_dir("/d", "/games/gt4r/recompdata") == "/d");
     CHECK(gt4r::named_data_dir(nullptr, "").empty());
     CHECK(gt4r::named_data_dir(nullptr, nullptr).empty());
+}
+
+// GT4 R-Spec's own mods folder, as GT Mod Manager names it in r-spec-mods.txt.
+TEST(own_mods_folder) {
+    using gt4r::named_mods_folder;
+    CHECK(named_mods_folder("").empty());
+    CHECK(named_mods_folder(gt4r::kModsFolderNote).empty());
+    CHECK(named_mods_folder(std::string(gt4r::kModsFolderNote) + "/games/GT4 R-Spec/mods\n") == "/games/GT4 R-Spec/mods");
+    CHECK(named_mods_folder("\xEF\xBB\xBF# note\r\n\r\nD:\\GT4 R-Spec\\mods\\\r\n") == "D:\\GT4 R-Spec\\mods");
+    CHECK(named_mods_folder("D:/Spiele/M\xC3\xB6" "ds/mods") == "D:/Spiele/M\xC3\xB6" "ds/mods");
+    CHECK(named_mods_folder("\\\\nas\\mods") == "\\\\nas\\mods");
+    CHECK(named_mods_folder("mods").empty() && named_mods_folder("../mods").empty() && named_mods_folder("C:mods").empty());
+    CHECK(named_mods_folder("/").empty());
 }
 
 // The launcher's page of settings (packaging/recomplauncher.json) and the game read the same config.ini: each choice writes a value the

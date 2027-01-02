@@ -398,7 +398,7 @@ public:
 #endif
     const std::string& data_dir() const { return data_dir_; }
     SDL_FRect safe_area_window() const; // (app_settings.cpp) the window clear of a phone's cutout and rounded corners
-    std::string mods_dir() const { return data_dir_ + "mods"; }
+    const std::string& mods_dir() const { return mods_dir_; } // (the data folder's mods, or the one of its own: mods_folder.h)
     const std::string& last_error() const { return last_error_; }
     // Where the game was left for the app's own menu, which goes back there: "arcade" its title, "gtmode" Gran Turismo mode's map
     // ("" nowhere yet, with this disc).
@@ -566,7 +566,7 @@ private:
     std::string left_game_at_;
     gt3r::IniDocument config_;
     gt3r::IniDocument discs_; // the discs remembered, apart from GT4 Revisited's (settings/disc_list.h)
-    std::string data_dir_, config_path_;
+    std::string data_dir_, mods_dir_, config_path_;
     MenuInput menu_;
     void screen_event(const SDL_Event& e); // to the screen on top, or the page that holds it (UI units)
     gt3r::ShaderWait shader_wait_; // holds the game as it opens until its 3D pipelines are built

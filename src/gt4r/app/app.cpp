@@ -8,6 +8,7 @@
 #include "gt4r/app/disc_letters.h"
 #include "gt4r/app/game_keyboard.h"
 #include "gt4r/app/launcher.h"
+#include "gt4r/app/mods_folder.h"
 #include "gt4r/app/online.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/app/rspec_face.h"
@@ -165,6 +166,27 @@ std::string user_data_dir() {
     return dir;
 }
 
+// The mods folder: the one r-spec-mods.txt names (mods_folder.h) while it is there, else the data folder's.
+static std::string find_mods_dir(const std::string& data_dir) {
+    const std::string shared = data_dir + "mods";
+#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS) // (each app has a data folder of its own there)
+    const std::string file = data_dir + kModsFolderFile;
+    const std::optional<gt3r::Bytes> text = gt3r::read_host_file(file);
+    if (!text) {
+        if (!gt3r::host_path_exists(file)) SDL_SaveFile(file.c_str(), kModsFolderNote.data(), kModsFolderNote.size());
+        return shared;
+    }
+    const std::string own = named_mods_folder(std::string_view(reinterpret_cast<const char*>(text->data()), text->size()));
+    SDL_PathInfo info;
+    if (!own.empty() && SDL_GetPathInfo(own.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY) {
+        LOG_INFO("Mods folder: %s", own.c_str());
+        return own;
+    }
+    if (!own.empty()) LOG_WARN("The mods folder %s is not there: %s is used", own.c_str(), shared.c_str());
+#endif
+    return shared;
+}
+
 bool App::init(int argc, char** argv) {
     SDL_SetAppMetadata(kAppName, GT4R_VERSION, kAppId);
     name_the_engine();
@@ -276,6 +298,7 @@ bool App::init(int argc, char** argv) {
     data_dir_ = user_data_dir();
     SDL_CreateDirectory(data_dir_.c_str());
     achievements.start(data_dir_, !scripted_ && !run_.windowless && !device_test && !benchmark_);
+    mods_dir_ = find_mods_dir(data_dir_);
     SDL_CreateDirectory(mods_dir().c_str());
     gt3r::delete_removed_mods(mods_dir()); // (what a game closed meanwhile left)
     config_path_ = data_dir_ + "config.ini";

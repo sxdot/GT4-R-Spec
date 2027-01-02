@@ -26,7 +26,9 @@ language, and the options' Language changes it.
    iPhone › GT4 Revisited; a `portable.ini` beside the program
    keeps them beside it: on macOS in the folder that holds `gt4r.app`, not inside the app, which would break its
    signature; `GT4R_DATA_DIR` names another folder, and a launcher that keeps a folder for the game names it in
-   `RECOMPLAUNCHER_DATA`, which comes before a `portable.ini`). The game saves itself after every race and purchase (Options,
+   `RECOMPLAUNCHER_DATA`, which comes before a `portable.ini`). GT4 Revisited uses the same folder, `mods` included: to keep
+   this game's mods apart on a computer, GT Mod Manager's More › Game folders moves them and names the new folder in the data
+   folder's `r-spec-mods.txt`. The game saves itself after every race and purchase (Options,
    Miscellaneous, Autosave) and the next launch goes on with it.
    **Saved games** (the home screen, the title's *Save Game*, Prologue's *Save* and *Load*) lists them: play one, start a
    new one beside the others, delete one, *Export to PS2* (a memory card image the original loads) and *Import from a PS2

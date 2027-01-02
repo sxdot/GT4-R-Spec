@@ -1747,7 +1747,7 @@ private:
         if (job_ || dump_.running()) return;
         page_ = kMods, mod_.clear(), sections_.focused = false;
         say("");
-        job_ = std::make_unique<InstallJob>(path, app.mods_dir(), app.data_dir() + "mods-staging");
+        job_ = std::make_unique<InstallJob>(path, app.mods_dir(), app.mods_dir() + "-staging");
     }
 
     void register_pack(App& app, const std::string& picked) {

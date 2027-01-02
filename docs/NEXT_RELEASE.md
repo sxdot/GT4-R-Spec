@@ -27,6 +27,7 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 - **New car rules for the host**: minimum and maximum weight, drivetrain (RWD, FWD, AWD, 2WD, or by engine place: FR, FF, MR, RR) and the most front and rear downforce, under Race Rules > Car rules. Garage cars count with their parts and settings. Players on an older version do not see these rules, but the host's game still keeps a car that breaks them from starting
 
 ### Mods
+- **Its own mods folder**: on a computer, GT Mod Manager 1.10 can move GT4 R-Spec's mods out of the folder it shares with GT4 Revisited, to any drive. Start this version once first
 - **Mod tracks can have their own lights**: lamps that come on for a night race, or at dusk as the clock runs, and go off by day. They light the road, the scenery and the cars. Modders list them in the track's `.ini` or place them in Blender ([MODDING.md](https://github.com/sxdot/GT4-R-Spec/blob/main/docs/MODDING.md#lights-at-night))
 - **Point-to-point races in events and campaigns**: the Event creator and the campaign creator have the same choice for each race
 - **Hillclimbs**: a track mod can be an open road that starts in one place and ends in another, raced in one run (`open = yes`, see MODDING.md, "Open roads")

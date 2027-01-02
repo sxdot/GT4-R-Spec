@@ -519,7 +519,7 @@ void Store::unpack(Job& j) {
         std::vector<std::string> folders;
     };
     files_.add([this, pending = std::move(pending), mod = j.mod, before = j.before, progress = j.progress, mods_dir = mods_dir_,
-                staging = data_dir_ + "mods-store-staging"](http::Client&, const Worker::Stop&) mutable -> Worker::Done {
+                staging = mods_dir_ + "-store-staging"](http::Client&, const Worker::Stop&) mutable -> Worker::Done {
         auto a = std::make_shared<Answer>();
         std::string error;
         if (gt3r::install_mod_archive(*pending->zip, *pending->plan, mods_dir, staging, &progress->unpack, &error)) {
